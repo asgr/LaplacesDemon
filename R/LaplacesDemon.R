@@ -6985,7 +6985,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                log.tuning <- log(tuning)
                tuning.num <- which(Acceptance.Rate > 0.44)
                log.tuning[tuning.num] <- log.tuning[tuning.num] + size
-               log.tuning[-tuning.num] <- log.tuning[-tuning.num] - size
+               ### -integer(0) is empty: shrink via the complement explicitly
+               tuning.num <- which(Acceptance.Rate <= 0.44)
+               log.tuning[tuning.num] <- log.tuning[tuning.num] - size
                tuning <- exp(log.tuning)
                a.iter <- floor(iter / Periodicity)
                DiagCovar[a.iter,] <- tuning}

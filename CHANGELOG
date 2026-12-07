@@ -1,3 +1,9 @@
+2026-12-07 Fixed SAMWG (.mcmcsamwg): adaptation now shrinks tuning when all
+           acceptance rates are below the 0.44 target; previously
+           log.tuning[-tuning.num] with an empty tuning.num was a no-op,
+           freezing adaptation exactly when proposals were too large
+           (matching the correct .mcmcamwg implementation). Added
+           regression test.
 2026-12-07 Fixed MCMCMC parallel tempering (.mcmcmcmcmc): the coolest
            chain's saved state is now re-saved after any accepted swap
            involving it (previously only swap[1] == coolest triggered the
