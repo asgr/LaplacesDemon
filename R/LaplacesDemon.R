@@ -4656,7 +4656,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           cat("\nFinding a reasonable initial value for epsilon...",
                file=LogFile, append=TRUE)
           epsilon <- 0.001
-          r0 <- runif(length(theta0))
+          r0 <- rnorm(length(theta0))
           ### Figure out which direction to move epsilon
           leap <- leapfrog(theta0, r0, grad0, epsilon, Model, Data, Mo0,
                Debug)
@@ -4708,7 +4708,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     file=LogFile, append=TRUE)
           ### Propose new parameter values
           prop <- Mo0[["parm"]]
-          momentum1 <- momentum0 <- runif(LIV)
+          momentum1 <- momentum0 <- rnorm(LIV)
           joint <- Mo0[["LP"]] - 0.5 * as.vector(momentum0 %*% momentum0)
           L <- max(1, round(lambda / epsilon))
           L <- min(L, Lmax)
@@ -4766,10 +4766,12 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                Mo0.1 <- Mo1
                prop <- Mo1[["parm"]]
                gr1 <- partial(Model, prop, Data)
-               momentum1 <- momentum1 + epsilon * gr1}
+               if(l < L) momentum1 <- momentum1 + epsilon * gr1}
+          momentum1 <- momentum1 + 0.5 * epsilon * gr1
           ### Accept/Reject
           alpha <- min(1,
-               exp(prop - 0.5 * as.vector(momentum1 %*% momentum1) - joint))
+               exp(Mo1[["LP"]] - 0.5 * as.vector(momentum1 %*% momentum1) -
+               joint))
           if(!is.finite(alpha)) alpha <- 0
           if(runif(1) < alpha) {
                Mo0 <- Mo1

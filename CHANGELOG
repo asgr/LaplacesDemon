@@ -1,3 +1,11 @@
+2026-12-07 Fixed HMCDA (.mcmchmcda): acceptance now uses the proposed
+           log-posterior instead of the parameter vector (exp(prop - ...)
+           compared a LIV-vector against the joint, making acceptance
+           arbitrary); momentum is drawn N(0,I) instead of U(0,1) as the
+           kinetic term assumes; leapfrog applies each interior gradient
+           once and ends with a half-step (was 1.5x per interior step and
+           a full final step, breaking reversibility). N(0,1) variance was
+           4.24, now 0.97. Added regression test.
 2026-12-07 Fixed MALA (.mcmcmala): acceptance now includes the Hastings
            proposal-density ratio for the asymmetric gradient-drift
            proposal (was LP-only, which froze the chain: acceptance 0 and
