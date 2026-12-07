@@ -19,7 +19,7 @@
   As an alternative, the popular single-chain stopping rule is based on
   \code{\link{MCSE}}.
 }
-\usage{Gelman.Diagnostic(x, confidence=0.95, transform=FALSE)}
+\usage{Gelman.Diagnostic(x, confidence=0.95, transform=FALSE, split=FALSE)}
 \arguments{
   \item{x}{This required argument accepts an object of class
     \code{demonoid.hpc}, or a list of multiple objects of class
@@ -33,15 +33,28 @@
     applied to marginal posterior distributions in the interval \eqn{(0,
       \infty]}{(0, Inf]}, or a logit-transform is applied to marginal
     posterior distributions in the interval \eqn{(0,1)}.}
+  \item{split}{Logical. If \code{TRUE}, the modern rank-normalized
+    split-Rhat of Vehtari et al. (2021) is returned instead of the
+    original Gelman-Rubin statistic. Each chain is split in half and the
+    halves are treated as separate chains, so within-chain trends are
+    detected (the original statistic is blind to trends shared by all
+    chains). See Details.}
 }
 \value{
   A list is returned with the following components:
   
-  \item{PSRF}{This is a list containing the point-estimates of the
-    potential scale reduction factor (labelled \code{Point Est.}) and
-    the associated upper confidence limits (labelled \code{Upper C.I.}).}
+  \item{PSRF}{When \code{split=FALSE}, a matrix containing the
+    point-estimates of the potential scale reduction factor (labelled
+    \code{Point Est.}) and the associated upper confidence limits
+    (labelled \code{Upper C.I.}). When \code{split=TRUE}, a matrix with
+    three columns: \code{Rhat} (the rank-normalized split-Rhat, the
+    maximum of the bulk and tail diagnostics), \code{Bulk-Rhat}
+    (rank-normalized split-Rhat, sensitive to location differences), and
+    \code{Tail-Rhat} (folded rank-normalized split-Rhat, sensitive to
+    scale differences). No confidence limits are provided for the split
+    statistic.}
   \item{MPSRF}{This is the point-estimate of the multivariate potential
-    scale reduction factor.}
+    scale reduction factor, or \code{NULL} when \code{split=TRUE}.}
 }
 \details{
   To use the \code{Gelman.Diagnostic} function, the user must first have
@@ -164,6 +177,18 @@
   by Brooks and Gelman (1998). Unlike the univariate proportional scale
   reduction factor, the multivariate version does not include an
   adjustment for the estimated number of degrees of freedom.
+
+  With \code{split=TRUE}, the diagnostic follows Vehtari et al. (2021):
+  each chain (after burn-in) is split in half, the halves are treated as
+  separate chains, draws are rank-normalized (Blom transform) per
+  parameter across all split chains, and
+  \eqn{\hat{R} = \sqrt{((n-1)W/n + B/n)/W}} is computed without the
+  degrees-of-freedom adjustment. The reported \code{Rhat} is the maximum
+  of this bulk diagnostic and the same statistic computed on folded
+  draws \eqn{|x - \mathrm{median}(x)|}, which detects between-chain scale
+  differences. Values match \code{posterior::rhat} exactly. Splitting
+  requires at least 4 retained iterations per chain; the recommended
+  convergence threshold for this statistic is \code{Rhat} < 1.01.
 }
 \references{
   Brooks, S.P. and Gelman, A. (1998). "General Methods for Monitoring
@@ -172,6 +197,11 @@
 
   Gelman, A. and Rubin, D.B. (1992). "Inference from Iterative Simulation
   using Multiple Sequences". \emph{Statistical Science}, 7, p. 457--511.
+
+  Vehtari, A., Gelman, A., Simpson, D., Carpenter, B., and Burkner, P-C.
+  (2021). "Rank-Normalization, Folding, and Localization: An Improved
+  R-hat for Assessing Convergence of MCMC". \emph{Bayesian Analysis},
+  16(2), p. 667--718.
 }
 \seealso{
   \code{\link{Combine}},

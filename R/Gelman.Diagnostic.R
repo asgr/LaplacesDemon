@@ -7,7 +7,8 @@
 # but has been modified to work with objects of class demonoid.           #
 ###########################################################################
 
-Gelman.Diagnostic <- function(x, confidence=0.95, transform=FALSE)
+Gelman.Diagnostic <- function(x, confidence=0.95, transform=FALSE,
+     split=FALSE)
      {
      Nchain <- length(x)
      if(Nchain < 2) stop("More than one chain is required.")
@@ -48,11 +49,49 @@ Gelman.Diagnostic <- function(x, confidence=0.95, transform=FALSE)
      ## Multivariate (upper case)
      if(Burn < Ntot) {
           for (i in 1:Nchain) {
-               x[[i]]$Posterior1 <- x[[i]]$Posterior1[Burn:Ntot,]}}
+               x[[i]]$Posterior1 <- x[[i]]$Posterior1[Burn:Ntot,,drop=FALSE]}}
      else warning("Non-stationary samples were used.")
      temp <- unlist(x, recursive=FALSE)
      x <- temp[names(temp) == "Posterior1"]
      if(transform == TRUE) x <- Gelman.Transform(x, Nvar, Nchain)
+     if(split == TRUE) {
+          ### Split-Rhat (Gelman et al., 2013; Vehtari et al., 2021): each
+          ### chain is split in half and the halves are treated as separate
+          ### chains, so within-chain trends inflate the between-chain
+          ### variance. Rank-normalized and folded variants are included.
+          ### The 1992 df adjustment and F-based interval do not apply to
+          ### the split statistic; point estimates only.
+          if(Niter < 4)
+               stop("split=TRUE requires at least 4 retained iterations.")
+          half <- floor(Niter / 2)
+          x <- unlist(lapply(x, function(P) {
+               P <- matrix(P, length(P) / Nvar, Nvar)
+               list(P[1:half,,drop=FALSE],
+                    P[(Niter - half + 1):Niter,,drop=FALSE])}),
+               recursive=FALSE)
+          Nchain <- length(x)
+          Niter <- half
+          split.rhat <- function(M) {
+               W <- mean(apply(M, 2, var))
+               B <- Niter * var(colMeans(M))
+               sqrt(((Niter - 1) / Niter * W + B / Niter) / W)}
+          ### Blom rank-normalization, as in posterior::z_scale
+          zscale <- function(M) {
+               r <- rank(M, ties.method="average")
+               matrix(qnorm((r - 3/8) / (length(r) + 1/4)),
+                    nrow(M), ncol(M))}
+          rb <- rf <- numeric(Nvar)
+          for (j in 1:Nvar) {
+               M <- do.call(cbind, lapply(x, function(P) P[,j]))
+               rb[j] <- split.rhat(zscale(M))
+               ### Folded draws |x - median| detect scale differences
+               rf[j] <- split.rhat(zscale(abs(M - median(M))))}
+          ### Vehtari et al. (2021): rank-normalized Rhat is the max of
+          ### the bulk and folded diagnostics
+          psrf <- cbind(pmax(rb, rf), rb, rf)
+          dimnames(psrf) <- list(xnames,
+               c("Rhat", "Bulk-Rhat", "Tail-Rhat"))
+          return(list(PSRF=psrf, MPSRF=NULL))}
      S2 <- array(sapply(x, var, simplify=TRUE), dim=c(Nvar,Nvar,Nchain))
      W <- apply(S2, c(1,2), mean)
      if(Nvar > 1){

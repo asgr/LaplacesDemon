@@ -1,3 +1,13 @@
+2026-12-07 Added split=TRUE to Gelman.Diagnostic: modern rank-normalized
+           split-Rhat (Vehtari et al., 2021). Each chain is split in half
+           after burn-in; Rhat is the max of the bulk (rank-normalized)
+           and tail (folded) diagnostics, returned alongside Bulk-Rhat
+           and Tail-Rhat columns. Verified to match posterior::rhat
+           exactly on converged, location-shifted, drifting, and
+           scale-shifted chains. Detects within-chain trends shared by
+           all chains, which the original statistic misses (drift case:
+           split Rhat 1.70 vs original 1.00). Also fixed univariate
+           Posterior1 subsetting to keep matrix shape (drop=FALSE).
 2026-12-07 Fixed Gelman.Diagnostic: Niter now counts the retained rows
            Burn:Ntot (Ntot - Burn + 1, was Ntot - Burn), so B and the
            variance weighting use the actual sample count. Point
