@@ -2174,9 +2174,12 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                               Data[["parm.names"]][j], "at",
                               round(prop[j],5), "failed.\n", file=LogFile,
                               append=TRUE)
-                    Mo1 <- Mo0}
-               LP.grid[g] <- Mo1[["LP"]]
-               theta[g] <- Mo1[["parm"]][j]}
+                    ### A failed grid point has zero density, not the
+                    ### current state's LP (which could be the maximum)
+                    LP.grid[g] <- -Inf}
+               else {
+                    LP.grid[g] <- Mo1[["LP"]]
+                    theta[g] <- Mo1[["parm"]][j]}}
           if(all(!is.finite(LP.grid))) LP.grid <- rep(0, G)
           LP.grid[which(!is.finite(LP.grid))] <- min(LP.grid[which(is.finite(LP.grid))])
           LP.grid <- exp(LP.grid - logadd(LP.grid))
@@ -2217,13 +2220,18 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           LIV <- length(Mo0[["parm"]])
           prop <- matrix(Mo0[["parm"]], G, LIV, byrow=TRUE)
           prop[, j] <- prop[, j] + x
-          Mo1 <- parLapply(cl, 1:G,
-               function(x) Model(prop[x,], Data))
-          LP.grid <- as.vector(unlist(lapply(Mo1,
-               function(x) x[["LP"]])))
-          prop <- matrix(as.vector(unlist(lapply(Mo1,
-               function(x) x[["parm"]]))), G, LIV, byrow=TRUE)
+          Mo1 <- parLapply(cl, lapply(1:G, function(g) prop[g,]),
+               function(row, Model, Data) try(Model(row, Data), silent=TRUE),
+               Model, Data)
+          failed <- vapply(Mo1, function(x) inherits(x, "try-error"),
+               logical(1))
+          LP.grid <- vapply(Mo1, function(x)
+               if(inherits(x, "try-error")) -Inf else x[["LP"]], numeric(1))
           theta <- prop[, j]
+          ok <- which(!failed)
+          if(length(ok) > 0)
+               theta[ok] <- vapply(Mo1[ok], function(x) x[["parm"]][j],
+                    numeric(1))
           if(all(!is.finite(LP.grid))) LP.grid <- rep(0, G)
           LP.grid[which(!is.finite(LP.grid))] <- min(LP.grid[which(is.finite(LP.grid))])
           LP.grid <- exp(LP.grid - logadd(LP.grid))
@@ -4055,9 +4063,11 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          Data[["parm.names"]][j], "at",
                          round(prop[j],5), "failed.\n", file=LogFile,
                          append=TRUE)
-               Mo1 <- Mo0}
-          LP.grid[g] <- Mo1[["LP"]]
-          theta[g] <- Mo1[["parm"]][j]}
+               ### A failed grid point has zero density, not the current LP
+               LP.grid[g] <- -Inf}
+          else {
+               LP.grid[g] <- Mo1[["LP"]]
+               theta[g] <- Mo1[["parm"]][j]}}
      if(all(!is.finite(LP.grid))) LP.grid <- rep(0, G)
      LP.grid[which(!is.finite(LP.grid))] <- min(LP.grid[which(is.finite(LP.grid))])
      LP.grid <- exp(LP.grid - logadd(LP.grid))
@@ -4094,13 +4104,16 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
      LIV <- length(Mo0[["parm"]])
      prop <- matrix(Mo0[["parm"]], G, LIV, byrow=TRUE)
      prop[, j] <- prop[, j] + Grid[[j]]
-     Mo1 <- parLapply(cl, 1:G,
-          function(x) Model(prop[x,], Data))
-     LP.grid <- as.vector(unlist(lapply(Mo1,
-          function(x) x[["LP"]])))
-     prop <- matrix(as.vector(unlist(lapply(Mo1,
-          function(x) x[["parm"]]))), G, LIV, byrow=TRUE)
+     Mo1 <- parLapply(cl, lapply(1:G, function(g) prop[g,]),
+          function(row, Model, Data) try(Model(row, Data), silent=TRUE),
+          Model, Data)
+     failed <- vapply(Mo1, function(x) inherits(x, "try-error"), logical(1))
+     LP.grid <- vapply(Mo1, function(x)
+          if(inherits(x, "try-error")) -Inf else x[["LP"]], numeric(1))
      theta <- prop[, j]
+     ok <- which(!failed)
+     if(length(ok) > 0)
+          theta[ok] <- vapply(Mo1[ok], function(x) x[["parm"]][j], numeric(1))
      if(all(!is.finite(LP.grid))) LP.grid <- rep(0, G)
      LP.grid[which(!is.finite(LP.grid))] <- min(LP.grid[which(is.finite(LP.grid))])
      LP.grid <- exp(LP.grid - logadd(LP.grid))
@@ -4147,9 +4160,11 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          Data[["parm.names"]][j], "at",
                          round(prop[j],5), "failed.\n", file=LogFile,
                          append=TRUE)
-               Mo1 <- Mo0}
-          LP.grid[g] <- Mo1[["LP"]]
-          theta[g] <- Mo1[["parm"]][j]}
+               ### A failed grid point has zero density, not the current LP
+               LP.grid[g] <- -Inf}
+          else {
+               LP.grid[g] <- Mo1[["LP"]]
+               theta[g] <- Mo1[["parm"]][j]}}
      if(all(!is.finite(LP.grid))) LP.grid <- rep(0, G)
      LP.grid[which(!is.finite(LP.grid))] <- min(LP.grid[which(is.finite(LP.grid))])
      LP.grid <- exp(LP.grid - logadd(LP.grid))
@@ -4181,14 +4196,18 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
      LP.grid <- rep(0, G)
      LIV <- length(Mo0[["parm"]])
      prop <- matrix(Mo0[["parm"]], G, LIV, byrow=TRUE)
-     prop[, j] <- prop[, j] + Grid[[j]]
-     Mo1 <- parLapply(cl, 1:G,
-          function(x) Model(prop[x,], Data))
-     LP.grid <- as.vector(unlist(lapply(Mo1,
-          function(x) x[["LP"]])))
-     prop <- matrix(as.vector(unlist(lapply(Mo1,
-          function(x) x[["parm"]]))), G, LIV, byrow=TRUE)
-     theta <- prop[, j]
+     ### Discrete grid values are the candidates themselves, not offsets
+     prop[, j] <- Grid[[j]]
+     Mo1 <- parLapply(cl, lapply(1:G, function(g) prop[g,]),
+          function(row, Model, Data) try(Model(row, Data), silent=TRUE),
+          Model, Data)
+     failed <- vapply(Mo1, function(x) inherits(x, "try-error"), logical(1))
+     LP.grid <- vapply(Mo1, function(x)
+          if(inherits(x, "try-error")) -Inf else x[["LP"]], numeric(1))
+     theta <- Grid[[j]]
+     ok <- which(!failed)
+     if(length(ok) > 0)
+          theta[ok] <- vapply(Mo1[ok], function(x) x[["parm"]][j], numeric(1))
      prop <- Mo0[["parm"]]
      if(all(!is.finite(LP.grid))) LP.grid <- rep(0, G)
      LP.grid[which(!is.finite(LP.grid))] <- min(LP.grid[which(is.finite(LP.grid))])

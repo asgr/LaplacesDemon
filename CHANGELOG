@@ -1,3 +1,12 @@
+2026-12-07 Fixed griddy-Gibbs helpers (.mcmcggcp, .mcmcggdp, .mcmcggcpp,
+           .mcmcggdpp, AGGCP/AGGCPP in .mcmcagg): a failed grid evaluation
+           now contributes -Inf instead of the current state's LP (which
+           could be the grid maximum, so invalid points were sampled);
+           the parallel discrete variant evaluates AT the grid values
+           instead of current + grid (it never evaluated the candidates
+           themselves); parallel grid workers catch model errors instead
+           of aborting the run and receive current rows explicitly.
+           Added regression tests.
 2026-12-07 Fixed DEMC (.mcmcdemc): the parallel-direction jitter is now
            runif(LIV, -0.001, 0.001); raising it to the LIV-th power made
            it degenerate (~1e-3^LIV) and, for even LIV, strictly positive,
