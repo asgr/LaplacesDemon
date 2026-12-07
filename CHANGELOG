@@ -1,3 +1,8 @@
+2026-12-07 Fixed SGLD (.mcmcsgld): injected noise now has standard deviation
+           sqrt(epsilon) as the update (epsilon/2)*grad + N(0, epsilon)
+           requires (was epsilon, giving variance epsilon^2 and drastically
+           under-dispersed chains: stationary sd 0.003 vs 0.1 on a
+           100-observation Gaussian location model). Added regression test.
 2026-12-07 Fixed refractive sampler (.mcmcrefractive): the accumulated
            Jacobian product now enters acceptance as log(a) instead of
            exp(a), which added at least e to every log-acceptance and made

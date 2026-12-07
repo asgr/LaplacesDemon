@@ -7016,7 +7016,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                nlines=size, quiet=TRUE), size, Nc, byrow=TRUE)
           ### Propose new parameter values
           g <- partial(Model, Mo0[["parm"]], Data)
-          eta <- rnorm(LIV, 0, epsilon[iter])
+          ### SGLD update: (epsilon/2)*grad + N(0, epsilon), so the
+          ### noise standard deviation is sqrt(epsilon).
+          eta <- rnorm(LIV, 0, sqrt(epsilon[iter]))
           prop <- Mo0[["parm"]] + {epsilon[iter]/2}*g + eta
           ### Log-Posterior of the proposed state
           Mo1 <- try(Model(prop, Data), silent=!Debug[["DB.Model"]])
