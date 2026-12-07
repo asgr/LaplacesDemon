@@ -30,7 +30,10 @@ AcceptanceRate(x)
   parameters increases. The AHMC, HMC, and THMC algorithms have an
   optimal acceptance rate of 0.67, except with the algorithm
   specification \code{L=1}, where the optimal acceptance rate is
-  0.574. The target acceptance rate is specified in HMCDA and NUTS, and
+  0.574. Barker targets the acceptance rate \code{alpha.star}
+  (default 0.574). With momentum persistence, gHMC typically wants a
+  higher acceptance rate, around 0.65 to 0.95. The target acceptance
+  rate is specified in HMCDA and NUTS, and
   the recommended rate is 0.65 and 0.60 respectively. Some algorithms
   have an acceptance rate of 1, such as AGG, ESS, GG, GS (MISS only),
   SGLD, or Slice.

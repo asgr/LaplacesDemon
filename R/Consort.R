@@ -44,9 +44,14 @@ Consort <- function(object=NULL)
                Acc.Rate.Low <- 0.15
                Acc.Rate.High <- 0.5}
           }
-     else if((object$Algorithm == "Metropolis-Adjusted Langevin Algorithm")) {
+     else if(object$Algorithm %in% c("Barker Proposal",
+          "Metropolis-Adjusted Langevin Algorithm")) {
           Acc.Rate.Low <- 0.40
           Acc.Rate.High <- 0.80
+          }
+     else if(object$Algorithm == "Generalized Hamiltonian Monte Carlo") {
+          Acc.Rate.Low <- 0.65
+          Acc.Rate.High <- 0.95
           }
      else if(object$Algorithm == "Hamiltonian Monte Carlo") {
           L <- object$Specs[["L"]]
@@ -233,6 +238,8 @@ Consort <- function(object=NULL)
           if(Dim.Adapt == FALSE) {
                cat("WARNING: Diminishing adaptation did not occur.\n")
                if(!object$Algorithm %in% c("Automated Factor Slice Sampler",
+                    "Barker Proposal",
+                    "Generalized Hamiltonian Monte Carlo",
                     "Interchain Adaptation",
                     "Metropolis-Adjusted Langevin Algorithm",
                     "No-U-Turn Sampler", "Refractive Sampler",
@@ -268,12 +275,14 @@ Consort <- function(object=NULL)
                "Adaptive-Mixture Metropolis"="AMM",
                "Affine-Invariant Ensemble Sampler"="AIES",
                "Automated Factor Slice Sampler"="AFSS",
+               "Barker Proposal"="Barker",
                "Componentwise Hit-And-Run Metropolis"="CHARM",
                "Delayed Rejection Adaptive Metropolis"="DRAM",
                "Delayed Rejection Metropolis"="DRM",
                "Differential Evolution Markov Chain"="DEMC",
                "Elliptical Slice Sampler"="ESS",
                "Experimental"="Exper",
+               "Generalized Hamiltonian Monte Carlo"="gHMC",
                "Gibbs Sampler"="Gibbs",
                "Griddy-Gibbs"="GG",
                "Hamiltonian Monte Carlo"="HMC",
@@ -693,6 +702,36 @@ Consort <- function(object=NULL)
                cat("          gamma=", gamma,
                     ", delta=", delta, ", epsilon=c(1e-6, 1e-7)))\n\n",
                     sep="")
+               }
+          else if(Alg == "Barker") {
+               ### Barker
+               cat(oname, " <- LaplacesDemon(Model, Data=", dname,
+                    ", Initial.Values,\n", sep="")
+               cat("     Covar=NULL, Iterations=",
+                    Rec.Iterations, ", Status=", Rec.Status, ", ",
+                    "Thinning=", Rec.Thinning, ",\n", sep="")
+               cat("     Algorithm=\"Barker\", ",
+                    "Specs=list(A=", round(Rec.Iterations/2),
+                    ", alpha.star=", object$Specs[["alpha.star"]],
+                    ", delta=", object$Specs[["delta"]], ",\n", sep="")
+               cat("          epsilon=",
+                    max(round(object$CovarDHis[nrow(object$CovarDHis),1],5),
+                    1e-10), "))\n\n", sep="")
+               }
+          else if(Alg == "gHMC") {
+               ### gHMC
+               cat(oname, " <- LaplacesDemon(Model, Data=", dname,
+                    ", Initial.Values,\n", sep="")
+               cat("     Covar=NULL, Iterations=",
+                    Rec.Iterations, ", Status=", Rec.Status, ", ",
+                    "Thinning=", Rec.Thinning, ",\n", sep="")
+               cat("     Algorithm=\"gHMC\", ",
+                    "Specs=list(epsilon=",
+                    max(round(object$CovarDHis[nrow(object$CovarDHis),1],5),
+                    1e-10), ", Lmax=", object$Specs[["Lmax"]],
+                    ",\n", sep="")
+               cat("          alpha=", object$Specs[["alpha"]],
+                    ", A=", round(Rec.Iterations/2), "))\n\n", sep="")
                }
           else if(Alg == "MCMCMC") {
                ### MCMCMC
