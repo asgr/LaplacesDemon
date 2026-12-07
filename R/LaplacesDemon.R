@@ -6492,9 +6492,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     Mo1 <- Mo0
                     }
                prop <- Mo1[["parm"]]}
-          ### Accept/Reject
-          log.alpha <- Mo1[["LP"]] - Mo0[["LP"]] + exp(a)
-          if(!is.finite(log.alpha)) log.alpha <- 0
+          ### Accept/Reject: a accumulates the Jacobian as a product,
+          ### so its logarithm enters the ratio.
+          log.alpha <- Mo1[["LP"]] - Mo0[["LP"]] + log(a)
+          if(!is.finite(log.alpha)) log.alpha <- -Inf
           if(log(runif(1)) < log.alpha) {
                Mo0 <- Mo1
                Acceptance <- Acceptance + 1
