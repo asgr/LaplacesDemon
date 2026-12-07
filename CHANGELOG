@@ -1,3 +1,12 @@
+2026-12-07 Fixed uess (.mcmcuess): shrinkage now tests abs(prop.offset)
+           < 1e-100; the misplaced parenthesis abs(prop.offset < 1e-100)
+           was TRUE for every negative offset, terminating shrinkage
+           early and biasing the chain (heavy-tailed target variance 3.6
+           vs ~2 for the correct slice sampler); the blockwise branch now
+           evaluates the full parameter vector instead of passing only
+           the block to Model; DiagCovar records proposal variances
+           instead of the diagonal of the eigenvector matrix (both
+           branches). Added regression tests.
 2026-12-07 Fixed t-walk (.mcmctwalk): the traverse move's support check
            compared the proposal to Mo1.2[["LP"]] instead of
            Mo1.2[["parm"]], so half of all traverse moves were

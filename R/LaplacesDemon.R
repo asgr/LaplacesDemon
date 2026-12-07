@@ -8235,7 +8235,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          Mo1 <- Mo0}
                     prop <- Mo1[["parm"]]
                     if(Mo1[["LP"]] >= y.slice) break
-                    else if(abs(prop.offset < 1e-100)) {
+                    else if(abs(prop.offset) < 1e-100) {
                          Mo1 <- Mo0
                          break}
                     if(prop.offset < 0) L <- prop.offset
@@ -8246,7 +8246,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     thinned[t.iter,] <- Mo1[["parm"]]
                     Dev[t.iter] <- Mo1[["Dev"]]
                     Mon[t.iter,] <- Mo1[["Monitor"]]
-                    DiagCovar[t.iter,] <- diag(S.eig$vectors)}
+                    DiagCovar[t.iter,] <- diag(VarCov)}
                obs.sum <- obs.sum + Mo1[["parm"]]
                obs.scatter <- obs.scatter + tcrossprod(Mo1[["parm"]])
                Mo0 <- Mo1}
@@ -8313,7 +8313,8 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          v <- S.eig[[b]]$vectors[,which.eig] *
                               sqrt(abs(S.eig[[b]]$values[which.eig]))}
                     ### Slice Interval
-                    Mo0.1 <- try(Model(Mo0[["parm"]][Block[[b]]], Data),
+                    ### Evaluate the FULL parameter vector, not just the block
+                    Mo0.1 <- try(Model(Mo0[["parm"]], Data),
                          silent=!Debug[["DB.Model"]])
                     if(inherits(Mo0.1, "try-error")) {
                          if(Debug[["DB.Model"]] == TRUE) {
@@ -8486,7 +8487,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                               Mo1 <- Mo0}
                          prop <- Mo1[["parm"]]
                          if(Mo1[["LP"]] >= y.slice) break
-                         else if(abs(prop.offset < 1e-100)) {
+                         else if(abs(prop.offset) < 1e-100) {
                               Mo1 <- Mo0
                               break}
                          if(prop.offset < 0) L <- prop.offset
@@ -8497,7 +8498,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          thinned[t.iter,] <- Mo1[["parm"]]
                          Dev[t.iter] <- Mo1[["Dev"]]
                          Mon[t.iter,] <- Mo1[["Monitor"]]
-                         DiagCovar[t.iter,Block[[b]]] <- diag(S.eig[[b]]$vectors)}
+                         DiagCovar[t.iter,Block[[b]]] <- diag(VarCov[[b]])}
                     obs.sum[[b]] <- obs.sum[[b]] + Mo1[["parm"]][Block[[b]]]
                     obs.scatter[[b]] <- obs.scatter[[b]] +
                          tcrossprod(Mo1[["parm"]][Block[[b]]])
