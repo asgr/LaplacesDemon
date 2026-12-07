@@ -1,3 +1,12 @@
+2026-12-07 Fixed RAM (.mcmcram): adaptation now factors the UPDATED
+           covariance VarCov.test instead of the old VarCov in both the
+           multivariate and blockwise branches (the stale factor broke the
+           rank-one update recursion and lagged the proposal scale);
+           failed proposals adapt with acceptance probability 0 instead of
+           a stale or undefined log.alpha (previously crashed if the first
+           proposal errored); non-finite acceptance rejects; corrected an
+           inverted Cholesky warning at initialization. Added regression
+           tests.
 2026-12-07 Fixed SGLD (.mcmcsgld): injected noise now has standard deviation
            sqrt(epsilon) as the update (epsilon/2)*grad + N(0, epsilon)
            requires (was epsilon, giving variance epsilon^2 and drastically

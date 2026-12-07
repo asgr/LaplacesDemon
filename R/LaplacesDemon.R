@@ -6160,12 +6160,12 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                VarCov <- as.positive.definite(VarCov)}
           Iden.Mat <- diag(LIV)
           S.z <- try(t(chol(VarCov)), silent=!Debug[["DB.chol"]])
-          if(!inherits(S.z, "try-error")) {
+          if(!inherits(S.z, "try-error")) S <- S.z
+          else {
                if(Debug[["DB.chol"]] == TRUE)
                     cat("\nWARNING: Cholesky decomposition failed for",
                          "proposal.\n", file=LogFile, append=TRUE)
-               S <- S.z}
-          else S <- Iden.Mat
+               S <- Iden.Mat}
           DiagCovar <- matrix(diag(VarCov), floor(Iterations/Thinning)+1,
                LIV, byrow=TRUE)
           for (iter in 1:Iterations) {
@@ -6175,6 +6175,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          ",   Proposal: Multivariate,   LP: ",
                          round(Mo0[["LP"]],1), "\n", sep="",
                          file=LogFile, append=TRUE)
+               ### Failed proposals adapt with acceptance probability 0
+               ### rather than a stale or undefined log.alpha.
+               alpha.hat <- 0
                ### Propose New Parameter Values
                if(Dist == "t") U <- rt(LIV, df=5)
                else U <- rnorm(LIV)
@@ -6204,21 +6207,25 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     ### Accept/Reject
                     log.u <- log(runif(1))
                     log.alpha <- Mo1[["LP"]] - Mo0[["LP"]]
-                    if(!is.finite(log.alpha)) log.alpha <- 0
+                    if(!is.finite(log.alpha)) log.alpha <- -Inf
+                    alpha.hat <- min(1, exp(log.alpha))
                     if(log.u < log.alpha) {
                          Mo0 <- Mo1
                          Acceptance <- Acceptance + 1}}
                ### Adaptation
                eta <- min(1, LIV*{n + iter}^(-gamma))
                VarCov.test <- S %*% {Iden.Mat +
-                    eta*(min(1, exp(log.alpha)) - alpha.star) *
+                    eta*(alpha.hat - alpha.star) *
                     U %*% t(U) / sum(U*U)} %*% t(S)
                if(missing(VarCov.test) || !all(is.finite(VarCov.test)) ||
                     !is.matrix(VarCov.test)) {VarCov.test <- VarCov}
                if(!is.symmetric.matrix(VarCov.test))
                     VarCov.test <- as.symmetric.matrix(VarCov.test)
                if(is.positive.definite(VarCov.test)) {
-                    S.z <- try(t(chol(VarCov)), silent=!Debug[["DB.chol"]])
+                    ### Factor the UPDATED covariance: factoring the old
+                    ### VarCov breaks the S -> S(I + ...)S' recursion.
+                    S.z <- try(t(chol(VarCov.test)),
+                         silent=!Debug[["DB.chol"]])
                     if(!inherits(S.z, "try-error")) {
                          VarCov <- VarCov.test
                          S <- S.z
@@ -6277,6 +6284,8 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          file=LogFile, append=TRUE)
                ### Proceed by Block
                for (b in 1:B) {
+                    ### Failed proposals adapt with acceptance probability 0
+                    alpha.hat <- 0
                     ### Propose New Parameter Values
                     if(Dist == "t") U <- rt(length(Block[[b]]), df=5)
                     else U <- rnorm(length(Block[[b]]))
@@ -6312,7 +6321,8 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          ### Accept/Reject
                          log.u <- log(runif(1))
                          log.alpha <- Mo1[["LP"]] - Mo0[["LP"]]
-                         if(!is.finite(log.alpha)) log.alpha <- 0
+                         if(!is.finite(log.alpha)) log.alpha <- -Inf
+                         alpha.hat <- min(1, exp(log.alpha))
                          if(log.u < log.alpha) {
                               Mo0 <- Mo1
                               Acceptance <- Acceptance +
@@ -6320,14 +6330,15 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     ### Adaptation
                     eta <- min(1, length(Block[[b]])*{n + iter}^(-gamma))
                     VarCov.test <- S[[b]] %*% {Iden.Mat[[b]] +
-                         eta*(min(1, exp(log.alpha)) - alpha.star) *
+                         eta*(alpha.hat - alpha.star) *
                          U %*% t(U) / sum(U*U)} %*% t(S[[b]])
                     if(missing(VarCov.test) || !all(is.finite(VarCov.test)) ||
                          !is.matrix(VarCov.test)) {VarCov.test <- VarCov[[b]]}
                     if(!is.symmetric.matrix(VarCov.test))
                          VarCov.test <- as.symmetric.matrix(VarCov.test)
                     if(is.positive.definite(VarCov.test)) {
-                         S.z[[b]] <- try(t(chol(VarCov[[b]])),
+                         ### Factor the UPDATED covariance, not the old one
+                         S.z[[b]] <- try(t(chol(VarCov.test)),
                               silent=!Debug[["DB.chol"]])
                          if(!inherits(S.z[[b]], "try-error")) {
                               VarCov[[b]] <- VarCov.test
