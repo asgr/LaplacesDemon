@@ -1,3 +1,12 @@
+2026-12-07 Fixed Slice sampler (.mcmcslice): interval collapse now keeps
+           the current point instead of accepting the last rejected
+           (below-slice) proposal in the Continuous and Ordinal branches;
+           the Nominal branch draws uniformly over the slice as the slice
+           algorithm requires (was density-weighted exp(LP), which does
+           not leave the conditional invariant), guards against try-error
+           results in its rejection loop (previously 'subscript out of
+           bounds'), and keeps the current point when no grid point is in
+           the slice instead of looping forever. Added regression tests.
 2026-12-07 Fixed uess (.mcmcuess): shrinkage now tests abs(prop.offset)
            < 1e-100; the misplaced parenthesis abs(prop.offset < 1e-100)
            was TRUE for every negative offset, terminating shrinkage

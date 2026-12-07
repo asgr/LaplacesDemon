@@ -7244,7 +7244,11 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                              "\n", file=LogFile, append=TRUE)}
                                    Mo1 <- Mo0}
                               if(Mo1[["LP"]] >= y.slice) break
-                              else if(abs(R-L) < 1e-100) break
+                              else if(abs(R-L) < 1e-100) {
+                                   ### Interval collapsed: keep the current
+                                   ### point, not the last rejected proposal
+                                   Mo1 <- Mo0
+                                   break}
                               if(Mo1[["parm"]][j] > Mo0[["parm"]][j])
                                    R <- Mo1[["parm"]][j]
                               else L <- Mo1[["parm"]][j]}
@@ -7278,7 +7282,8 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                    }
                               else if(Mo1[["LP"]] < y.slice)
                                    LP.grid[i] <- 0
-                              else LP.grid[i] <- exp(Mo1[["LP"]])}
+                              ### Uniform over the slice, not density-weighted
+                              else LP.grid[i] <- 1}
                          if(sum(LP.grid) > 0)
                               LP.grid <- LP.grid / sum(LP.grid)
                          else LP.grid <- rep(1/length(LP.grid),
@@ -7289,8 +7294,15 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                    prob=LP.grid)]
                               Mo1 <- try(Model(prop, Data),
                                    silent=!Debug[["DB.Model"]])
-                              if(is.finite(Mo1[["LP"]])) {
-                                   if(Mo1[["LP"]] >= y.slice) break}}
+                              if(!inherits(Mo1, "try-error") &&
+                                   is.finite(Mo1[["LP"]])) {
+                                   if(Mo1[["LP"]] >= y.slice) break}
+                              else if(all(LP.grid == 1/length(LP.grid))) {
+                                   ### Uniform fallback means no grid point
+                                   ### was in the slice: keep the current
+                                   ### point rather than loop forever
+                                   Mo1 <- Mo0
+                                   break}}
                          Mo0 <- Mo1
                          }
                     }
@@ -7446,7 +7458,11 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                              "\n", file=LogFile, append=TRUE)}
                                    Mo1 <- Mo0}
                               if(Mo1[["LP"]] >= y.slice) break
-                              else if(abs(R-L) < 1e-100) break
+                              else if(abs(R-L) < 1e-100) {
+                                   ### Interval collapsed: keep the current
+                                   ### point, not the last rejected proposal
+                                   Mo1 <- Mo0
+                                   break}
                               if(Mo1[["parm"]][j] > Mo0[["parm"]][j])
                                    R <- Mo1[["parm"]][j]
                               else L <- Mo1[["parm"]][j]}
