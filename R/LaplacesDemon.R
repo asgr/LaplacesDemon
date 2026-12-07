@@ -7663,7 +7663,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                if(2*(l-1) < L) momentum1 <- momentum1 * sqrt.Temp
                else momentum1 <- momentum1 / sqrt.Temp
                momentum1 <- momentum1 + (epsilon/2) * gr
-               prop <- prop + as.vector(epsilon %*% invm) * momentum1
+               prop <- prop + epsilon * as.vector(invm %*% momentum1)
                Mo1 <- try(Model(prop, Data), silent=!Debug[["DB.Model"]])
                if(inherits(Mo1, "try-error")) {
                     if(Debug[["DB.Model"]] == TRUE) {

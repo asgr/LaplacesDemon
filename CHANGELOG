@@ -1,3 +1,7 @@
+2026-12-07 Fixed THMC (.mcmcthmc): same leapfrog drift correction as HMC
+           (epsilon * M^-1 p instead of (epsilon' M^-1) elementwise-times
+           p), which biased the covariance for non-diagonal mass.
+           Added regression test.
 2026-12-07 Fixed HMC (.mcmchmc): the leapfrog position drift is now
            epsilon * (M^-1 p) instead of (epsilon' M^-1) elementwise-times
            p, which is only equivalent for diagonal mass; with
