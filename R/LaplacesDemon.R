@@ -3329,7 +3329,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     ### Parallel Direction Move
                     prop <- Mo0[[i]][["parm"]] +
                          gamma*(Z[r[1],,s[1]] - Z[r[2],,s[2]]) +
-                         runif(LIV, -0.001, 0.001)^LIV
+                         runif(LIV, -0.001, 0.001)
                          }
                else {
                     ### Snooker Move
@@ -3367,7 +3367,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     ### Accept/Reject
                     log.u <- log(runif(1))
                     log.alpha <- Mo1[["LP"]] - Mo0[[i]][["LP"]]
-                    if(!is.finite(log.alpha)) log.alpha <- 0
+                    if(!is.finite(log.alpha)) log.alpha <- -Inf
                     if(log.u < log.alpha) {
                          Mo0[[i]] <- Mo1
                          Z[t.iter,,i] <- Mo1[["parm"]]
