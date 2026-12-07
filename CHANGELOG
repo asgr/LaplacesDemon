@@ -1,3 +1,7 @@
+2026-12-07 Fixed IM (.mcmcim): the independence acceptance ratio now uses
+           q(current)/q(proposal) (d0 - d1); the reversed sign (d1 - d0)
+           biased the stationary distribution (N(0,1) variance 0.35 with
+           q = N(0,1.1), now 1.00). Added regression test.
 2026-12-07 Fixed RDMH (.mcmcrdmh): a -Inf multiplicative Jacobian (reverse
            move has zero density) now rejects instead of being clamped to
            0 and accepted without the Jacobian; the benign 0/0 no-move NaN

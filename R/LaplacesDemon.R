@@ -4890,7 +4890,8 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           d0 <- sum(-0.5 * (LIV * log(2*pi) + sum(log(d))) - (0.5*z))
           ### Accept/Reject
           log.u <- log(runif(1))
-          log.alpha <- Mo1[["LP"]] - Mo0[["LP"]] + d1 - d0
+          ### Independence ratio: pi(y)/pi(x) * q(x)/q(y)
+          log.alpha <- Mo1[["LP"]] - Mo0[["LP"]] + d0 - d1
           if(!is.finite(log.alpha)) log.alpha <- -Inf
           if(log.u < log.alpha) {
                Mo0 <- Mo1
