@@ -1,3 +1,20 @@
+2026-12-07 Added optional full-support birth distribution to RJ
+           (Specs$birth=list(dist="norm", sd=...)): each birthed
+           parameter is drawn independently from N(0, sd^2) on all of
+           R instead of the default unit-ball auxiliary u =
+           lambda*theta[v], which confines births to (-1,1) and is
+           inefficient for wide targets. The dimension-matching map is
+           the identity (Jacobian 1), so the Green (1995) birth term
+           -log g(u) becomes -dnorm(u, 0, sd, log=TRUE) and the death
+           term +log g(x) becomes +dnorm(x, 0, sd, log=TRUE). The
+           between-models move keeps its independent auxiliary draw.
+           Default behavior (birth absent or NULL) is bit-for-bit
+           unchanged. Verified: inclusion frequencies and within-model
+           moments match enumerated stationary values on N(0,1) and
+           N(0,3^2) targets (max abs inclusion diff < 0.01); on the
+           wide target the default birth understates variance (~7.6
+           vs 9) while sd=3 recovers it. Specs validation rejects
+           malformed birth specifications. Added 4 tests.
 2026-12-07 Added split=TRUE to Gelman.Diagnostic: modern rank-normalized
            split-Rhat (Vehtari et al., 2021). Each chain is split in half
            after burn-in; Rhat is the max of the bulk (rank-normalized)

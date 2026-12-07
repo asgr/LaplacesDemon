@@ -255,6 +255,18 @@ LaplacesDemon.hpc(Model, Data, Initial.Values, Covar=NULL,
     distribution of model size for the RJ algorithm.
     \item \code{bin.p} is the scalar probability parameter for a
     binomial prior distribution of model size for the RJ algorithm.
+    \item \code{birth} is an optional list specifying the birth
+    distribution for the RJ algorithm. By default (when \code{birth} is
+    absent or \code{NULL}), a birthed parameter is proposed from the
+    auxiliary variable u = lambda*theta[v], where theta is uniform on
+    the unit sphere and lambda ~ U(0,1), which confines births to
+    (-1,1). Specifying \code{birth=list(dist="norm", sd=1)} instead
+    draws each birthed parameter independently from N(0, sd^2) on all
+    of R, which is more efficient when the target has substantial mass
+    outside (-1,1). The scale \code{sd} must be a positive finite
+    scalar, and is recommended to be similar to the prior scale of the
+    selectable parameters. The Green (1995) dimension-matching density
+    in the acceptance ratio is replaced accordingly.
     \item \code{B} is a list of blocked parameters. Each component of
     the list represents a block of parameters, and contains a vector in
     which each element is the position of the associated parameter in
@@ -1002,6 +1014,10 @@ print(Fit)
 #     Algorithm="RJ", Specs=list(bin.n=bin.n, bin.p=bin.p,
 #          parm.p=parm.p, selectable=selectable,
 #          selected=c(0,rep(1,J-1),0)))
+#For a full-support birth distribution (optional):
+#     Algorithm="RJ", Specs=list(bin.n=bin.n, bin.p=bin.p,
+#          parm.p=parm.p, selectable=selectable,
+#          selected=c(0,rep(1,J-1),0), birth=list(dist="norm", sd=1)))
 
 ########################  Random-Walk Metropolis  #########################
 #Fit <- LaplacesDemon(Model, Data=MyData, Initial.Values,
