@@ -1,3 +1,8 @@
+2026-12-07 Fixed INCA (.mcmcinca): the adaptation buffer records the current
+           iteration's acceptance probability, defaulting to 0 on failed
+           proposals (previously reused a stale log.alpha, and crashed if
+           the first proposal errored); non-finite acceptance rejects
+           instead of accepting. Added regression tests.
 2026-12-07 Fixed MTM (.mcmcmtm): the selected proposal Mo2 now has the
            same non-finite LP/Dev/Monitor guard as every other Model call
            (previously a non-finite selected state could be accepted

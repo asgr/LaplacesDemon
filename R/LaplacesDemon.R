@@ -4935,6 +4935,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                cat("Iteration: ", iter, sep="", file=LogFile, append=TRUE)
           ### Current Posterior
           if(iter > 1) post[iter,] <- post[iter-1,]
+          ### Failed proposals record acceptance probability 0 rather than
+          ### a stale or undefined log.alpha
+          alpha.hat <- 0
           ### Propose new parameter values
           MVNz <- try(rbind(rnorm(LIV)) %*% chol(VarCov),
                silent=!Debug[["DB.chol"]])
@@ -4982,7 +4985,8 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                ### Accept/Reject
                log.u <- log(runif(1))
                log.alpha <- Mo1[["LP"]] - Mo0[["LP"]]
-               if(!is.finite(log.alpha)) log.alpha <- 0
+               if(!is.finite(log.alpha)) log.alpha <- -Inf
+               alpha.hat <- min(1, exp(log.alpha))
                if(log.u < log.alpha) {
                     Mo0 <- Mo1
                     post[iter,] <- Mo1[["parm"]]
@@ -4993,10 +4997,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                thinned[t.iter,] <- post[iter,]
                Dev[t.iter] <- Mo0[["Dev"]]
                Mon[t.iter,] <- Mo0[["Monitor"]]}
-          ### Save log.alpha
+          ### Save acceptance probability
           if({iter %% Periodicity} == 0)
-               tmpAlpha[Periodicity] <- min(1, exp(log.alpha))
-          else tmpAlpha[(iter %% Periodicity)] <- min(1, exp(log.alpha))
+               tmpAlpha[Periodicity] <- alpha.hat
+          else tmpAlpha[(iter %% Periodicity)] <- alpha.hat
           ### Shrinkage of Adaptive Proposal Variance
           if({iter < Adaptive} & {Acceptance > 5} &
                {Acceptance / iter < 0.05}) {
