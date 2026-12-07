@@ -1,3 +1,37 @@
+2026-12-07 New feature: added the Barker proposal sampler
+           (Algorithm="Barker", Livingstone and Zanella, 2022, JRSS-B).
+           Each coordinate's sign is drawn with probability
+           plogis(epsilon*grad) and the proposal moves epsilon*b_i;
+           the MH ratio includes the asymmetric-proposal Hastings term
+           sum_i [log(1+exp(-eps*b_i*g'_i)) - log(1+exp(eps*b_i*g_i))]
+           (their eq. 18). The gradient term saturates, making Barker
+           robust to heterogeneous parameter scales. Specs:
+           list(A=1e7, alpha.star=0.574, delta=1, epsilon=NULL); with
+           epsilon=NULL, log-epsilon adapts by Robbins-Monro toward
+           alpha.star during the first A iterations, then freezes.
+           Verified on N(0,I_3) (means within 0.05, variances within
+           5%) and on N(0,diag(0.1^2,1,10^2)), where all three
+           variances are recovered (0.010, 1.00, ~100) -- the
+           sampler's selling point. Added tests.
+2026-12-07 New feature: added generalized Hamiltonian Monte Carlo
+           (Algorithm="gHMC", Horowitz 1991 partial momentum
+           refreshment with Neal-style randomized trajectory length
+           L ~ Unif{1,...,Lmax}, identity mass matrix). On MH
+           rejection the position reverts and the refreshed momentum
+           is negated (Horowitz flip). Specs: list(epsilon=NULL,
+           Lmax=10, alpha=0.9, A=1e7). With epsilon=NULL, log-epsilon
+           is tuned by Adam (lr 0.025, beta1=0, beta2=0.95) on the
+           ChEES gradient estimator of Hoffman, Radul, and Sountsov
+           (2021, AISTATS, eq. 10/Algorithm 1):
+           ghat = acc * t * (||x'-xbar||^2 - ||x-xbar||^2) * (x'-xbar)'r'
+           with t = epsilon*L (so this is the gradient wrt
+           log-epsilon), plus a scale-normalized acceptance-rate
+           safeguard (target 0.8) because single-chain ChEES is noisier
+           than the multi-chain version; averaged and frozen after A
+           iterations. Verified: correlated bivariate normal rho=0.8
+           (cov within 3%), N(0,1) with Lmax=1 alpha=0 matches plain
+           1-step HMC, and adapted epsilon lands in a sensible range
+           (acc 0.65-0.95) across scales 0.2 to 10. Added tests.
 2026-12-07 Added optional full-support birth distribution to RJ
            (Specs$birth=list(dist="norm", sd=...)): each birthed
            parameter is drawn independently from N(0, sd^2) on all of

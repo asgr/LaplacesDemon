@@ -180,11 +180,13 @@ LaplacesDemon.hpc(Model, Data, Initial.Values, Covar=NULL,
     \item Adaptive Metropolis-within-Gibbs (AMWG)
     \item Adaptive-Mixture Metropolis (AMM)
     \item Affine-Invariant Ensemble Sampler (AIES)
+    \item Barker Proposal (Barker)
     \item Componentwise Hit-And-Run Metropolis (CHARM)
     \item Delayed Rejection Adaptive Metropolis (DRAM)
     \item Delayed Rejection Metropolis (DRM)
     \item Differential Evolution Markov Chain (DEMC)
     \item Elliptical Slice Sampler (ESS)
+    \item Generalized Hamiltonian Monte Carlo (gHMC)
     \item Gibbs Sampler (Gibbs)
     \item Griddy-Gibbs (GG)
     \item Hamiltonian Monte Carlo (HMC)
@@ -224,20 +226,31 @@ LaplacesDemon.hpc(Model, Data, Initial.Values, Covar=NULL,
   listed below:
 
   \itemize{
-    \item \code{A} is used in AFSS, HMCDA, MALA, NUTS, OHSS, and UESS. In
-    MALA, it is the maximum acceptable value of the Euclidean norm of
-    the adaptive parameters mu and sigma, and the Frobenius norm of the
-    covariance matrix. In AFSS, HMCDA, NUTS, OHSS, and UESS, it is the
+    \item \code{A} is used in AFSS, Barker, gHMC, HMCDA, MALA, NUTS, OHSS,
+    and UESS. In MALA, it is the maximum acceptable value of the
+    Euclidean norm of the adaptive parameters mu and sigma, and the
+    Frobenius norm of the covariance matrix. In Barker and gHMC, it is
+    the number of initial iterations in which the step-size epsilon is
+    adapted, after which it is frozen; it defaults to 1e7 (clamped to
+    \code{Iterations}). In AFSS, HMCDA, NUTS, OHSS, and UESS, it is the
     number of initial, adaptive iterations to be discarded as burn-in.
     \item \code{Adaptive} is the iteration in which adaptation begins,
     and is used in AM, AMM, DRAM, INCA, and Refractive. Most of these
     algorithms adapt according to an observed covariance matrix, and
     should sample before beginning to adapt.
-    \item \code{alpha.star} is the target acceptance rate in MALA and
-    RAM, and is optional in CHARM and HARM. The recommended value for
-    multivariate proposals is \code{alpha.star=0.234}, for componentwise
-    proposals is \code{alpha.star=0.44}, and for MALA is
-    \code{alpha.star=0.574}.
+    \item \code{alpha} is the momentum persistence (damping) parameter
+    in gHMC, in the interval [0,1), and defaults to 0.9. Each iteration,
+    the momentum is partially refreshed as
+    \eqn{p \leftarrow \alpha p + \sqrt{1-\alpha^2}\xi}{p <- alpha*p +
+    sqrt(1-alpha^2)*xi} with \eqn{\xi \sim N(0,I)}{xi ~ N(0,I)}
+    (Horowitz, 1991). When \code{alpha=0}, the momentum is completely
+    refreshed and gHMC reduces to standard HMC with a randomized
+    trajectory length.
+    \item \code{alpha.star} is the target acceptance rate in Barker,
+    MALA, and RAM, and is optional in CHARM and HARM. The recommended
+    value for multivariate proposals is \code{alpha.star=0.234}, for
+    componentwise proposals is \code{alpha.star=0.44}, and for MALA and
+    Barker is \code{alpha.star=0.574}.
     \item \code{at} affects the traverse move in twalk. \code{at=6} is
     recommended. It helps when some parameters are highly correlated,
     and the correlation structure may change through the
@@ -284,11 +297,14 @@ LaplacesDemon.hpc(Model, Data, Initial.Values, Covar=NULL,
     and maximum discrete values to be sampled. When blocks are used,
     this must be supplied as a list with the same number of list
     components as the number of blocks.
-    \item \code{delta} is used in HMCDA, MALA, and NUTS. In HMCDA and
-    NUTS, it is the target acceptance rate, and the recommended value is
-    0.65 in HMCDA and 0.6 in NUTS. In MALA, it is a constant in the
-    bounded drift function, may be in the interval [1e-10,1000], and 1
-    is the default.
+    \item \code{delta} is used in Barker, HMCDA, MALA, and NUTS. In
+    HMCDA and NUTS, it is the target acceptance rate, and the
+    recommended value is 0.65 in HMCDA and 0.6 in NUTS. In MALA, it is a
+    constant in the bounded drift function, may be in the interval
+    [1e-10,1000], and 1 is the default. In Barker, it scales the
+    Robbins-Monro adaptation of log-epsilon (the step at iteration t is
+    \code{delta*t^-0.6}), may be in the interval [1e-10,1000], and 1 is
+    the default.
     \item \code{Dist} is the proposal distribution in RAM, and may
     either be \code{Dist="t"} for t-distributed or \code{Dist="N"} for
     normally-distributed.
@@ -301,16 +317,28 @@ LaplacesDemon.hpc(Model, Data, Initial.Values, Covar=NULL,
     SMWG, USAMWG, and USMWG. Non-dynamic parameters are updated first in
     each sampler iteration, then dynamic parameters are updated in a
     random order in each time-period, and sequentially by time-period.
-    \item \code{epsilon} is used in AHMC, HMC, HMCDA, MALA, NUTS, SGLD,
-    and THMC. It is the step-size in all algorithms except MALA. It is
-    a vector equal in length to the number of parameters in AHMC, HMC,
-    and THMC. It is a scalar in HMCDA and NUTS. It is either a scalar
-    or a vector equal in length to the number of iterations in SGLD.
-    When \code{epsilon=NULL} in HMCDA or NUTS (only), a reasonable
-    initial value is found. In MALA, it is a vector of length two. The
-    first element is the acceptable minimum of adaptive scale sigma, and
-    the second element is added to the diagonal of the covariance matrix
-    for regularization.
+    \item \code{epsilon} is used in AHMC, Barker, gHMC, HMC, HMCDA, MALA,
+    NUTS, SGLD, and THMC. It is the step-size in all algorithms except
+    MALA. It is a vector equal in length to the number of parameters in
+    AHMC, HMC, and THMC. It is a scalar in Barker, gHMC, HMCDA, and
+    NUTS. It is either a scalar or a vector equal in length to the
+    number of iterations in SGLD. When \code{epsilon=NULL} in HMCDA or
+    NUTS, a reasonable initial value is found. When
+    \code{epsilon=NULL} in Barker, the step-size starts at
+    \eqn{2.4/d^{1/6}}{2.4/d^(1/6)} (d is the number of parameters) and
+    is adapted by Robbins-Monro toward \code{alpha.star} during the
+    first \code{A} iterations, then frozen. When \code{epsilon=NULL} in
+    gHMC, a reasonable initial value is found and log-epsilon is tuned
+    by stochastic gradient ascent with Adam on a ChEES-style objective
+    (Hoffman, Radul, and Sountsov, 2021; Hoffman and Sountsov, 2022)
+    during the first \code{A} iterations, then frozen at an averaged
+    value. The single-chain adaptation is noisier than the multi-chain
+    scheme in the papers, so an acceptance-rate safeguard is included.
+    When epsilon is supplied as a number in Barker or gHMC, no
+    step-size adaptation occurs. In MALA, it is a vector of length two.
+    The first element is the acceptable minimum of adaptive scale
+    sigma, and the second element is added to the diagonal of the
+    covariance matrix for regularization.
     \item \code{FC} is used in Gibbs and accepts a function that
     receives two arguments: the vector of all parameters and the list of
     data (similar to the Model specification function). FC must return
@@ -349,7 +377,11 @@ LaplacesDemon.hpc(Model, Data, Initial.Values, Covar=NULL,
     scalar trajectory length. In MCMCMC, it is either a scalar that
     controls temperature spacing, or a vector of temperature spacings.
     \item \code{Lmax} is a scalar maximum for \code{L} (see above) in
-    HMCDA and NUTS.
+    gHMC, HMCDA, and NUTS. In gHMC, the number of leapfrog steps is
+    drawn uniformly from 1:\code{Lmax} each iteration (Neal-style
+    trajectory-length jitter avoids resonance), and \code{Lmax}
+    defaults to 10. gHMC uses an identity mass matrix; the \code{m}
+    argument is not available.
     \item \code{m} is used in the AFSS, AHMC, HMC, Refractive, RSS, Slice,
     THMC, and UESS algorithms. In AHMC, HMC, and THMC, it is a
     \eqn{J \times J}{J x J} mass matrix for \eqn{J} initial values. In
@@ -850,6 +882,14 @@ print(Fit)
 #     Algorithm="AIES", Specs=list(Nc=2*length(Initial.Values), Z=NULL,
 #     beta=2, CPUs=1, Packages=NULL, Dyn.libs=NULL))
 
+###########################  Barker Proposal  #############################
+### Gradient-based, robust to heterogeneous parameter scales. With
+### epsilon=NULL, the step-size adapts during the first A iterations.
+#Fit <- LaplacesDemon(Model, Data=MyData, Initial.Values,
+#     Covar=NULL, Iterations=10000, Status=100, Thinning=10,
+#     Algorithm="Barker", Specs=list(A=1e7, alpha.star=0.574, delta=1,
+#     epsilon=NULL))
+
 #################  Componentwise Hit-And-Run Metropolis  ##################
 #Fit <- LaplacesDemon(Model, Data=MyData, Initial.Values,
 #     Covar=NULL, Iterations=1000, Status=100, Thinning=1,
@@ -879,6 +919,16 @@ print(Fit)
 #Fit <- LaplacesDemon(Model, Data=MyData, Initial.Values,
 #     Covar=NULL, Iterations=1000, Status=100, Thinning=1,
 #     Algorithm="ESS", Specs=list(B=NULL))
+
+#################  Generalized Hamiltonian Monte Carlo  ###################
+### Partial momentum refreshment (alpha) with randomized trajectory
+### length (1:Lmax) and identity mass matrix. With epsilon=NULL, the
+### step-size is tuned by ChEES-style adaptation during the first A
+### iterations, then frozen.
+#Fit <- LaplacesDemon(Model, Data=MyData, Initial.Values,
+#     Covar=NULL, Iterations=10000, Status=100, Thinning=10,
+#     Algorithm="gHMC", Specs=list(epsilon=NULL, Lmax=10, alpha=0.9,
+#     A=1e7))
 
 #############################  Gibbs Sampler  #############################
 ### NOTE: Unlike the other samplers, Gibbs requires specifying a
@@ -1093,11 +1143,13 @@ print(Fit)
 \keyword{Adaptive-Mixture Metropolis}
 \keyword{Adaptive Metropolis-within-Gibbs}
 \keyword{Affine-Invariant Ensemble Sampler}
+\keyword{Barker Proposal}
 \keyword{Bayesian Inference}
 \keyword{Delayed Rejection Adaptive Metropolis}
 \keyword{Delayed Rejection Metropolis}
 \keyword{Differential Evolution Markov Chain}
 \keyword{Elliptical Slice Sampler}
+\keyword{Generalized Hamiltonian Monte Carlo}
 \keyword{Gibbs Sampler}
 \keyword{Griddy-Gibbs}
 \keyword{Hamiltonian Monte Carlo}
