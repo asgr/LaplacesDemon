@@ -1,3 +1,10 @@
+2026-12-07 Fixed OHSS (.mcmcohss): a failed or non-finite proposal now
+           shrinks the hyperrectangle instead of counting as slice
+           acceptance; the final VarCov assignment no longer crashes when
+           no eigendecomposition occurred (A shorter than the
+           decomposition period); DiagCovar records proposal variances
+           instead of the diagonal of the eigenvector matrix and no longer
+           crashes when the initial eigen failed. Added regression tests.
 2026-12-07 Fixed ESS (.mcmcess): a failed or non-finite proposal now shrinks
            the ellipse bracket instead of being replaced by the current
            state and counted as acceptance (log.alpha coerced to 0); a

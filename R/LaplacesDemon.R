@@ -6008,11 +6008,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           if(Debug[["DB.eigen"]] == TRUE)
                cat("\nWARNING: Eigendecomposition failed.\n",
                     file=LogFile, append=TRUE)
-          S.eig <- NULL
-          DiagCovar <- matrix(0, floor(Iterations/Thinning)+1, LIV)
-          }
-     else DiagCovar <- matrix(diag(S.eig$vectors),
-               floor(Iterations/Thinning)+1, LIV, byrow=TRUE)
+          S.eig <- NULL}
+     DiagCovar <- matrix(diag(VarCov),
+          floor(Iterations/Thinning)+1, LIV, byrow=TRUE)
      tuning <- 1 #Tuning
      edge.scale <- 5 #Tuning
      if(A > Iterations)
@@ -6078,7 +6076,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          cat("  Iteration:", iter, "Proposal:\n",
                               paste("c(",paste(prop, collapse=","),")",
                               sep=""), "\n", file=LogFile, append=TRUE)}
-                    Mo1 <- Mo0
+                    ### Failed proposal is outside the slice: shrink the
+                    ### hyperrectangle, do not accept the current state
+                    Mo1 <- list(LP = -Inf)
                     }
                else if(any(!is.finite(c(Mo1[["LP"]], Mo1[["Dev"]],
                     Mo1[["Monitor"]])))) {
@@ -6089,7 +6089,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          cat("  Iteration:", iter, "Proposal:\n",
                               paste("c(",paste(prop, collapse=","),")",
                               sep=""), "\n", file=LogFile, append=TRUE)}
-                    Mo1 <- Mo0}
+                    Mo1 <- list(LP = -Inf)}
                if(Mo1[["LP"]] >= y.slice) break
                else if(all(abs(wt) < 1e-100)) {
                     Mo1 <- Mo0
@@ -6104,9 +6104,11 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                thinned[t.iter,] <- Mo0[["parm"]]
                Dev[t.iter] <- Mo0[["Dev"]]
                Mon[t.iter,] <- Mo0[["Monitor"]]
-               DiagCovar[t.iter,] <- diag(S.eig$vectors)}
+               DiagCovar[t.iter,] <- diag(VarCov)}
           }
-     if(A > 0) VarCov <- VarCov2
+     ### VarCov2 exists only if a decomposition occurred (iter <= A,
+     ### iter > 2, iter %% decomp.freq == 0); otherwise keep VarCov
+     if(exists("VarCov2")) VarCov <- VarCov2
      ### Output
      out <- list(Acceptance=Iterations,
           Dev=Dev,
