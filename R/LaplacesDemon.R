@@ -6473,7 +6473,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                else {
                     epsilon2 <- log(abs(Mo1[["parm"]][j] /
                          Mo0[["parm"]][j]))
-                    if(!is.finite(epsilon2)) epsilon2 <- 0
+                    ### -Inf means the reverse move has zero density:
+                    ### reject. NaN (0/0, no move) keeps the current state.
+                    if(is.nan(epsilon2)) epsilon2 <- 0
                     ### Accept/Reject
                     u2 <- log(runif(1)) < (epsilon2 + Mo1[["LP"]] -
                          Mo0[["LP"]])

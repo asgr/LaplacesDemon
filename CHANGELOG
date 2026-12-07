@@ -1,3 +1,7 @@
+2026-12-07 Fixed RDMH (.mcmcrdmh): a -Inf multiplicative Jacobian (reverse
+           move has zero density) now rejects instead of being clamped to
+           0 and accepted without the Jacobian; the benign 0/0 no-move NaN
+           still keeps the current state. Added regression test.
 2026-12-07 Fixed INCA (.mcmcinca): the adaptation buffer records the current
            iteration's acceptance probability, defaulting to 0 on failed
            proposals (previously reused a stale log.alpha, and crashed if
