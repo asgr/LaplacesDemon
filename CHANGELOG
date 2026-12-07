@@ -1,3 +1,8 @@
+2026-12-07 Fixed HMC (.mcmchmc): the leapfrog position drift is now
+           epsilon * (M^-1 p) instead of (epsilon' M^-1) elementwise-times
+           p, which is only equivalent for diagonal mass; with
+           off-diagonal mass the covariance was biased (e.g. var 2.00 vs
+           1.89) and acceptance depressed. Added regression test.
 2026-12-07 Fixed Gibbs (.mcmcgibbs): the full-conditional branch now guards
            non-finite LP/Dev/Monitor like the MWG branch (a numerically bad
            FC draw previously propagated a non-finite state into
