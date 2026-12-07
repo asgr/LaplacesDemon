@@ -1,3 +1,8 @@
+2026-12-07 Fixed NUTS (.mcmcnuts): momentum is drawn N(0,I) instead of
+           U(0,1), matching the kinetic term 0.5*||r||^2 used in the slice
+           and acceptance calculations (uniform momentum under-dispersed
+           the chain: N(0,1) variance 0.84, now 1.01). Same fix in
+           find.reasonable.epsilon. Added regression test.
 2026-12-07 Fixed HMCDA (.mcmchmcda): acceptance now uses the proposed
            log-posterior instead of the parameter vector (exp(prop - ...)
            compared a LIV-vector against the joint, making acceptance

@@ -5781,7 +5781,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           cat("\nFinding a reasonable initial value for epsilon...",
                file=LogFile, append=TRUE)
           epsilon <- 0.001
-          r0 <- runif(length(theta0))
+          r0 <- rnorm(length(theta0))
           ### Figure out which direction to move epsilon
           leap <- leapfrog(theta=theta0, r=r0, grad=grad0,
                epsilon=epsilon, Model=Model, Data=Data, Mo0=Mo0,
@@ -5854,7 +5854,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     Dev[t.iter] <- Mo0[["Dev"]]
                     Mon[t.iter,] <- Mo0[["Monitor"]]}}
           prop <- post[iter,]
-          r0 <- runif(LIV) ### r0 is momenta
+          r0 <- rnorm(LIV) ### r0 is momenta
           ### Joint log-probability of theta and momenta r
           joint <- Mo0[["LP"]] - 0.5 * as.vector(r0 %*% r0)
           ### Resample u ~ U([0, exp(joint)])
