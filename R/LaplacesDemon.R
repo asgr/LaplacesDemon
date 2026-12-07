@@ -65,9 +65,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           cat("'Thinning' has been changed to ", Thinning, ".\n",
                sep="", file=LogFile, append=TRUE)}
      if(Algorithm %in% c("ADMG","AFSS","AGG","AHMC","AIES","AM","AMM",
-          "AMWG","CHARM","DEMC","DRAM","DRM","ESS","Experimental","GG",
-          "Gibbs","HARM","HMC","HMCDA","IM","INCA","MALA","MCMCMC","MTM",
-          "MWG","NUTS","OHSS","pCN","RAM","Refractive","RDMH","RJ","RSS",
+          "AMWG","Barker","CHARM","DEMC","DRAM","DRM","ESS","Experimental",
+          "GG","gHMC","Gibbs","HARM","HMC","HMCDA","IM","INCA","MALA",
+          "MCMCMC","MTM","MWG","NUTS","OHSS","pCN","RAM","Refractive",
+          "RDMH","RJ","RSS",
           "RWM","SAMWG","SGLD","Slice","SMWG","THMC","twalk","UESS",
           "USAMWG","USMWG")) {
           if(Algorithm == "ADMG") {
@@ -250,6 +251,27 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     stop("The Specs argument is incorrect.", file=LogFile,
                          append=TRUE)
                }
+          else if(Algorithm == "Barker") {
+               Algorithm <- "Barker Proposal"
+               if(missing(Specs) | is.null(Specs))
+                    Specs=list(A=1e7, alpha.star=0.574, delta=1,
+                         epsilon=NULL)
+               if(!is.list(Specs))
+                    stop("The Specs argument is not a list.", file=LogFile,
+                         append=TRUE)
+               if(!all(c("A","alpha.star","delta","epsilon") %in%
+                    names(Specs)))
+                    stop("The Specs argument is incorrect.", file=LogFile,
+                         append=TRUE)
+               Specs[["A"]] <- max(min(round(abs(Specs[["A"]][1])),
+                    Iterations), 1)
+               Specs[["alpha.star"]] <- min(max(Specs[["alpha.star"]][1],
+                    0.01), 0.99)
+               Specs[["delta"]] <- min(max(Specs[["delta"]][1], 1e-10),
+                    1000)
+               if(!is.null(Specs[["epsilon"]]))
+                    Specs[["epsilon"]] <- abs(Specs[["epsilon"]][1])
+               }
           else if(Algorithm == "CHARM") {
                Algorithm <- "Componentwise Hit-And-Run Metropolis"
                if(missing(Specs) | is.null(Specs))
@@ -373,6 +395,24 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     Specs[["dparm"]] <- Specs[["dparm"]][order(Specs[["dparm"]])]}
                else Specs[["dparm"]] <- 0
                Specs[["CPUs"]] <- max(1, abs(round(Specs[["CPUs"]])))
+               }
+          else if(Algorithm == "gHMC") {
+               Algorithm <- "Generalized Hamiltonian Monte Carlo"
+               if(missing(Specs) | is.null(Specs))
+                    Specs=list(epsilon=NULL, Lmax=10, alpha=0.9, A=1e7)
+               if(!is.list(Specs))
+                    stop("The Specs argument is not a list.", file=LogFile,
+                         append=TRUE)
+               if(!all(c("epsilon","Lmax","alpha","A") %in% names(Specs)))
+                    stop("The Specs argument is incorrect.", file=LogFile,
+                         append=TRUE)
+               if(!is.null(Specs[["epsilon"]]))
+                    Specs[["epsilon"]] <- abs(Specs[["epsilon"]][1])
+               Specs[["Lmax"]] <- max(round(abs(Specs[["Lmax"]][1])), 1)
+               Specs[["alpha"]] <- min(max(Specs[["alpha"]][1], 0),
+                    1 - 1e-6)
+               Specs[["A"]] <- max(min(round(abs(Specs[["A"]][1])),
+                    Iterations), 1)
                }
           else if(Algorithm == "Gibbs") {
                Algorithm <- "Gibbs Sampler"
@@ -1275,6 +1315,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           mcmc.out <- .mcmcafss(Model, Data, Iterations, Status, Thinning,
                Specs, Acceptance, Dev, DiagCovar, LIV, Mon, Mo0, ScaleF,
                thinned, VarCov, Debug, LogFile)}
+     else if(Algorithm == "Barker Proposal") {
+          mcmc.out <- .mcmcbarker(Model, Data, Iterations, Status, Thinning,
+               Specs, Acceptance, Dev, DiagCovar, LIV, Mon, Mo0, ScaleF,
+               thinned, Debug, LogFile)}
      else if(Algorithm == "Componentwise Hit-And-Run Metropolis") {
           mcmc.out <- .mcmccharm(Model, Data, Iterations, Status, Thinning,
                Specs, Acceptance, Dev, DiagCovar, LIV, Mon, Mo0, ScaleF,
@@ -1301,6 +1345,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
 #               ScaleF, thinned, Debug, LogFile)}
           stop("Experimental function not found.", file=LogFile,
                append=TRUE)}
+     else if(Algorithm == "Generalized Hamiltonian Monte Carlo") {
+          mcmc.out <- .mcmcghmc(Model, Data, Iterations, Status, Thinning,
+               Specs, Acceptance, Dev, DiagCovar, LIV, Mon, Mo0, ScaleF,
+               thinned, Debug, LogFile)}
      else if(Algorithm == "Gibbs Sampler") {
           mcmc.out <- .mcmcgibbs(Model, Data, Iterations, Status, Thinning,
                Specs, Acceptance, Dev, DiagCovar, LIV, Mon, Mo0, ScaleF,
@@ -1613,9 +1661,11 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
      if(Algorithm %in% c("Adaptive Griddy-Gibbs",
           "Affine-Invariant Ensemble Sampler",
           "Automated Factor Slice Sampler",
+          "Barker Proposal",
           "Componentwise Hit-And-Run Metropolis",
           "Delayed Rejection Metropolis",
           "Elliptical Slice Sampler",
+          "Generalized Hamiltonian Monte Carlo",
           "Gibbs Sampler",
           "Griddy-Gibbs",
           "Hamiltonian Monte Carlo",
@@ -3159,6 +3209,101 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           VarCov=tuning)
      return(out)
      }
+.mcmcbarker <- function(Model, Data, Iterations, Status, Thinning, Specs,
+     Acceptance, Dev, DiagCovar, LIV, Mon, Mo0, ScaleF, thinned, Debug,
+     LogFile)
+     {
+     A <- Specs[["A"]]
+     alpha.star <- Specs[["alpha.star"]]
+     delta <- Specs[["delta"]]
+     epsilon <- Specs[["epsilon"]]
+     adapt <- is.null(epsilon)
+     ### Initial step size: Livingstone and Zanella (2022) suggest
+     ### sigma^2 = 2.4^2/d^(1/3), i.e. sigma = 2.4/d^(1/6)
+     if(adapt) epsilon <- 2.4 / LIV^(1/6)
+     log.epsilon <- log(epsilon)
+     DiagCovar <- matrix(epsilon, nrow(thinned), LIV)
+     gr0 <- partial(Model, Mo0[["parm"]], Data)
+     gr0[which(!is.finite(gr0))] <- 0
+     for (iter in 1:Iterations) {
+          ### Print Status
+          if(iter %% Status == 0)
+               cat("Iteration: ", iter,
+                    ",   Proposal: Barker,   LP: ",
+                    round(Mo0[["LP"]],1), "\n", sep="",
+                    file=LogFile, append=TRUE)
+          ### Propose new parameter values: the Barker proposal draws
+          ### each coordinate's sign b_i in {-1,+1} with probability
+          ### plogis(epsilon*gr0[i]) of +1, and moves epsilon*b_i. The
+          ### gradient term saturates, so large gradients do not blow
+          ### up the proposal (Livingstone and Zanella, 2022).
+          ### alpha.hat defaults to 0 so a failed proposal shrinks the
+          ### step size instead of reusing a stale acceptance value.
+          alpha.hat <- 0
+          b <- 2*rbinom(LIV, 1, plogis(epsilon*gr0)) - 1
+          prop <- Mo0[["parm"]] + epsilon*b
+          ### Log-Posterior of the proposed state
+          Mo1 <- try(Model(prop, Data), silent=!Debug[["DB.Model"]])
+          if(inherits(Mo1, "try-error")) {
+               if(Debug[["DB.Model"]] == TRUE) {
+                    cat("\nWARNING: Proposal failed.\n", file=LogFile,
+                         append=TRUE)
+                    cat("  Iteration:", iter, "Proposal:\n",
+                         paste("c(",paste(prop, collapse=","),")",
+                         sep=""), "\n", file=LogFile, append=TRUE)}
+               Mo1 <- Mo0
+               }
+          else if(any(!is.finite(c(Mo1[["LP"]], Mo1[["Dev"]],
+               Mo1[["Monitor"]])))) {
+               if(Debug[["DB.Model"]] == TRUE) {
+                    cat("\nWARNING: Proposal resulted in non-finite",
+                         "value(s).\n", file=LogFile, append=TRUE)
+                    cat("  Iteration:", iter, "Proposal:\n",
+                         paste("c(",paste(prop, collapse=","),")",
+                         sep=""), "\n", file=LogFile, append=TRUE)}
+               Mo1 <- Mo0
+               }
+          else {
+               ### Accept/Reject: the Barker proposal is asymmetric, so
+               ### the Hastings ratio is required (eq. 18 of Livingstone
+               ### and Zanella, 2022):
+               ### sum_i log(1+exp(-eps*b_i*g'_i)) -
+               ###       log(1+exp(eps*b_i*g_i))
+               gr1 <- partial(Model, Mo1[["parm"]], Data)
+               gr1[which(!is.finite(gr1))] <- 0
+               log.alpha <- Mo1[["LP"]] - Mo0[["LP"]] +
+                    sum(plogis(-epsilon*b*gr1, log.p=TRUE) -
+                    plogis(epsilon*b*gr0, log.p=TRUE))
+               if(!is.finite(log.alpha)) log.alpha <- -Inf
+               alpha.hat <- min(exp(log.alpha), 1)
+               if(log(runif(1)) < log.alpha) {
+                    Mo0 <- Mo1
+                    gr0 <- gr1
+                    Acceptance <- Acceptance + 1}}
+          ### Adapt log-epsilon by Robbins-Monro toward alpha.star
+          ### during the first A iterations, then freeze.
+          if(adapt && iter <= A) {
+               gamm <- delta*iter^-0.6
+               log.epsilon <- interval(log.epsilon +
+                    gamm*(alpha.hat - alpha.star), -20, 2, reflect=FALSE)
+               epsilon <- exp(log.epsilon)}
+          ### Save Thinned Samples
+          if(iter %% Thinning == 0) {
+               t.iter <- floor(iter / Thinning) + 1
+               thinned[t.iter,] <- Mo0[["parm"]]
+               Dev[t.iter] <- Mo0[["Dev"]]
+               Mon[t.iter,] <- Mo0[["Monitor"]]
+               DiagCovar[t.iter,] <- epsilon}
+          }
+     ### Output
+     out <- list(Acceptance=Acceptance,
+          Dev=Dev,
+          DiagCovar=DiagCovar,
+          Mon=Mon,
+          thinned=thinned,
+          VarCov=.colVars(thinned))
+     return(out)
+     }
 .mcmccharm <- function(Model, Data, Iterations, Status, Thinning, Specs,
      Acceptance, Dev, DiagCovar, LIV, Mon, Mo0, ScaleF, thinned, Debug,
      LogFile)
@@ -4267,6 +4412,170 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           Mo1 <- Mo0}
      Mo0 <- Mo1
      return(Mo0)
+     }
+.mcmcghmc <- function(Model, Data, Iterations, Status, Thinning, Specs,
+     Acceptance, Dev, DiagCovar, LIV, Mon, Mo0, ScaleF, thinned, Debug,
+     LogFile)
+     {
+     A <- Specs[["A"]]
+     alpha <- Specs[["alpha"]]
+     epsilon <- Specs[["epsilon"]]
+     Lmax <- Specs[["Lmax"]]
+     adapt <- is.null(epsilon)
+     gr0 <- partial(Model, Mo0[["parm"]], Data)
+     gr0[which(!is.finite(gr0))] <- 0
+     if(adapt) {
+          ### Find a reasonable initial epsilon, as in .mcmchmcda:
+          ### double or halve until the acceptance probability of one
+          ### leapfrog step with fresh momentum crosses 0.5.
+          accprob1 <- function(eps, r0) {
+               r <- r0 + 0.5*eps*gr0
+               x <- Mo0[["parm"]] + eps*r
+               Mo <- try(Model(x, Data), silent=!Debug[["DB.Model"]])
+               if(inherits(Mo, "try-error")) return(0)
+               if(!is.finite(Mo[["LP"]])) return(0)
+               g <- try(partial(Model, x, Data),
+                    silent=!Debug[["DB.Model"]])
+               if(inherits(g, "try-error")) return(0)
+               g[which(!is.finite(g))] <- 0
+               r <- r + 0.5*eps*g
+               min(1, exp(Mo[["LP"]] - Mo0[["LP"]] -
+                    0.5*(sum(r^2) - sum(r0^2))))}
+          cat("\nFinding a reasonable initial value for epsilon...",
+               file=LogFile, append=TRUE)
+          epsilon <- 0.1
+          r0 <- rnorm(LIV)
+          a <- 2*(accprob1(epsilon, r0) > 0.5) - 1
+          for (k in 1:100) {
+               if(accprob1(epsilon, r0)^a <= 2^(-a)) break
+               epsilon <- epsilon*2^a}
+          epsilon <- max(epsilon, 1e-8)
+          cat("\nepsilon: ", round(epsilon,5), "\n\n", sep="",
+               file=LogFile, append=TRUE)}
+     log.epsilon <- log(epsilon)
+     ### ChEES adaptation state. Adam with no momentum (beta1=0) and
+     ### fast second-moment adaptation (beta2=0.95), learning rate
+     ### 0.025, following Hoffman, Radul, and Sountsov (2021).
+     adam.v <- 0
+     log.eps.bar <- log.epsilon
+     xbar <- Mo0[["parm"]]
+     momentum <- rnorm(LIV)
+     DiagCovar <- matrix(epsilon, nrow(thinned), LIV)
+     for (iter in 1:Iterations) {
+          ### Print Status
+          if(iter %% Status == 0)
+               cat("Iteration: ", iter,
+                    ",   Proposal: gHMC,   LP: ",
+                    round(Mo0[["LP"]],1), "\n", sep="",
+                    file=LogFile, append=TRUE)
+          ### Partial momentum refreshment (Horowitz, 1991):
+          ### p <- alpha*p + sqrt(1-alpha^2)*xi, xi ~ N(0,I).
+          ### alpha=0 reduces to standard HMC with fresh momentum.
+          momentum <- alpha*momentum + sqrt(1 - alpha^2)*rnorm(LIV)
+          p0 <- momentum
+          ### Randomized trajectory length (Neal-style jitter)
+          L <- sample.int(Lmax, 1)
+          ### Leapfrog with identity mass matrix
+          prop <- Mo0[["parm"]]
+          r <- p0 + 0.5*epsilon*gr0
+          gr1 <- gr0
+          Mo1 <- Mo0
+          failed <- FALSE
+          for (l in 1:L) {
+               prop <- prop + epsilon*r
+               Mo1 <- try(Model(prop, Data), silent=!Debug[["DB.Model"]])
+               if(inherits(Mo1, "try-error")) {
+                    if(Debug[["DB.Model"]] == TRUE) {
+                         cat("\nWARNING: Proposal failed in leapfrog", l,
+                              ".\n", file=LogFile, append=TRUE)
+                         cat("  Iteration:", iter, "Proposal:\n",
+                              paste("c(",paste(prop, collapse=","),")",
+                              sep=""), "\n", file=LogFile, append=TRUE)}
+                    failed <- TRUE
+                    break}
+               else if(any(!is.finite(c(Mo1[["LP"]], Mo1[["Dev"]],
+                    Mo1[["Monitor"]])))) {
+                    if(Debug[["DB.Model"]] == TRUE) {
+                         cat("\nWARNING: Proposal in leapfrog", l,
+                              "resulted in non-finite value(s).\n",
+                              file=LogFile, append=TRUE)
+                         cat("  Iteration:", iter, "Proposal:\n",
+                              paste("c(",paste(prop, collapse=","),")",
+                              sep=""), "\n", file=LogFile, append=TRUE)}
+                    failed <- TRUE
+                    break}
+               gr1 <- partial(Model, prop, Data)
+               gr1[which(!is.finite(gr1))] <- 0
+               if(l < L) r <- r + epsilon*gr1}
+          if(!failed) {
+               r <- r + 0.5*epsilon*gr1
+               ### Accept/Reject on total energy H = -LP + 0.5*sum(p^2)
+               log.alpha <- Mo1[["LP"]] - Mo0[["LP"]] -
+                    0.5*(sum(r^2) - sum(p0^2))
+               if(!is.finite(log.alpha)) log.alpha <- -Inf}
+          else log.alpha <- -Inf
+          alpha.hat <- min(exp(log.alpha), 1)
+          ### ChEES step-size adaptation (Hoffman, Radul, and Sountsov,
+          ### 2021, eq. 10 and Algorithm 1; Hoffman and Sountsov, 2022).
+          ### The pathwise gradient of the ChEES objective wrt the
+          ### trajectory length t = epsilon*L is estimated by
+          ### (||x'-xbar||^2 - ||x-xbar||^2) * (x'-xbar)'r', weighted by
+          ### the acceptance probability, with xbar an EMA of the chain
+          ### mean. Since t = epsilon*L, multiplying by t gives the
+          ### gradient wrt log-epsilon. A single chain is noisier than
+          ### the paper's multi-chain estimator, so an acceptance-rate
+          ### term (weight 5, target 0.8, as in the ChEES-HMC
+          ### experiments of Hoffman and Sountsov, 2022) is added to
+          ### keep the step size in a stable range, and both terms are
+          ### normalized by the running squared scale so that
+          ### adaptation is invariant to the scale of the target.
+          ### This must be computed BEFORE accept/reject updates Mo0.
+          if(adapt && iter <= A && !failed) {
+               xbar <- 0.9*xbar + 0.1*Mo0[["parm"]]
+               d1 <- Mo1[["parm"]] - xbar
+               d0 <- Mo0[["parm"]] - xbar
+               scale <- 1 + sum(d0^2)/LIV
+               ghat <- alpha.hat*(epsilon*L)*
+                    (sum(d1^2) - sum(d0^2))*sum(d1*r)/(LIV*scale) +
+                    5*(alpha.hat - 0.8)*scale
+               if(is.finite(ghat)) {
+                    adam.v <- 0.95*adam.v + 0.05*ghat^2
+                    vhat <- adam.v/(1 - 0.95^iter)
+                    step <- 0.025*ghat/(sqrt(vhat) + 1e-20)
+                    step <- max(min(step, 0.35), -0.35)
+                    log.epsilon <- interval(log.epsilon + step, -20, 2,
+                         reflect=FALSE)
+                    log.eps.bar <- 0.9*log.eps.bar + 0.1*log.epsilon
+                    epsilon <- exp(log.epsilon)}}
+          ### Accept/Reject with Horowitz momentum flip: on rejection,
+          ### revert x AND negate the refreshed momentum so persistence
+          ### does not stall the chain.
+          if(log(runif(1)) < log.alpha) {
+               Mo0 <- Mo1
+               gr0 <- gr1
+               momentum <- -r
+               Acceptance <- Acceptance + 1}
+          else momentum <- -p0
+          ### Freeze epsilon at the averaged value after adaptation
+          if(adapt && iter == A) {
+               epsilon <- exp(log.eps.bar)
+               log.epsilon <- log.eps.bar}
+          ### Save Thinned Samples
+          if(iter %% Thinning == 0) {
+               t.iter <- floor(iter / Thinning) + 1
+               thinned[t.iter,] <- Mo0[["parm"]]
+               Dev[t.iter] <- Mo0[["Dev"]]
+               Mon[t.iter,] <- Mo0[["Monitor"]]
+               DiagCovar[t.iter,] <- epsilon}
+          }
+     ### Output
+     out <- list(Acceptance=Acceptance,
+          Dev=Dev,
+          DiagCovar=DiagCovar,
+          Mon=Mon,
+          thinned=thinned,
+          VarCov=.colVars(thinned))
+     return(out)
      }
 .mcmcharm <- function(Model, Data, Iterations, Status, Thinning, Specs,
      Acceptance, Dev, DiagCovar, LIV, Mon, Mo0, ScaleF, thinned,

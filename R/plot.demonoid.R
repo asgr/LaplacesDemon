@@ -115,6 +115,8 @@ plot.demonoid <- function(x, BurnIn=0, Data=NULL, PDF=FALSE, Parms=NULL,
   ### Diminishing Adaptation
   if(nrow(x$CovarDHis) > 1) {
     if(x$Algorithm %in% c("Adaptive Hamiltonian Monte Carlo",
+                          "Barker Proposal",
+                          "Generalized Hamiltonian Monte Carlo",
                           "Hamiltonian Monte Carlo with Dual-Averaging",
                           "No-U-Turn Sampler")) {
       plot(x$CovarDHis[,1], type="l", xlab="Adaptations",
