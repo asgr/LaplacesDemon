@@ -1,3 +1,9 @@
+2026-12-07 Fixed ADMG (.mcmcadmg): the adaptive-scale exponent is no longer
+           multiplied by the eigenvalue (exp(2*s$d*(rate-0.3)) reached
+           e^94 for variance-235 targets, making proposals astronomical
+           whenever the acceptance rate rose above target); now
+           exp(2*(rate-0.3)). Acceptance on large-scale targets improved
+           from 0.15 to 0.31 with correct moments. Added regression test.
 2026-12-07 Fixed IM (.mcmcim): the independence acceptance ratio now uses
            q(current)/q(proposal) (d0 - d1); the reversed sign (d1 - d0)
            biased the stationary distribution (N(0,1) variance 0.35 with

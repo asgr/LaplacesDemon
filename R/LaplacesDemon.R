@@ -1703,8 +1703,11 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     file=LogFile, append=TRUE)
           ### Random-Scan Componentwise Estimation
           if(iter > 10) AccRate <- Acceptance / {iter - 1}
+          ### The adaptation exponent must not be scaled by the eigenvalue
+          ### (variance units): exp(2*s$d*(rate - 0.3)) explodes or collapses
+          ### for large s$d. Use a modest constant step instead.
           if(problem == FALSE) lambda <- U*rnorm(LIV, 0,
-               sqrt(0.01 + s$d*exp(2*s$d*(AccRate - 0.3))))
+               sqrt(0.01 + s$d*exp(2*(AccRate - 0.3))))
           else lambda <- rnorm(LIV, 0, sqrt(diag(VarCov)))
           for (j in sample.int(LIV)) {
                ### Propose new parameter values
