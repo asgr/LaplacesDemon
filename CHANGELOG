@@ -1,3 +1,21 @@
+2026-12-07 Fixed RJ (.mcmcrj): the between-models acceptance ratio now
+           includes the auxiliary birth density g(u) for u = lambda*theta
+           (Green 1995 dimension matching); without it, included N(0,1)
+           values had variance ~0.25 instead of 1. The birth draw is now
+           independent of the within-model sweep's direction (the shared
+           draw made the birth value depend on the current state). The
+           Bernoulli inclusion prior now indexes parm.p by the changed
+           variable instead of recycling p[selectable==1] against the
+           full indicator vector, which misassigned probabilities when
+           any parameter was non-selectable (inclusion 0.63 vs truth
+           0.40). The size prior counts only selectable parameters,
+           matching the documented example. Initial sizes above bin.n
+           no longer crash (both log-priors -Inf gave a NaN comparison),
+           excluded parameters are pinned to zero within-model instead
+           of restored from stale history, failed proposals reject
+           instead of counting as acceptances, and Acceptance is a
+           finite per-proposal rate (previously NaN whenever the empty
+           model was proposed). Added regression tests.
 2026-12-07 Fixed RJ (.mcmcrj): the within-model random scan no longer uses
            sample() on a possibly length-1 index vector (sample(k) for a
            single included index k > 1 draws from 1:k, updating EXCLUDED

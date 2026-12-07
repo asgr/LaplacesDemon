@@ -6615,10 +6615,30 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
      parm.p <- Specs[["parm.p"]]
      selectable <- Specs[["selectable"]]
      selected <- Specs[["selected"]]
-     cur.parm <- cur.sel <- selected
-     cur.parm[which(selectable == 0)] <- 1
-     nonzero.post <- rep(0, LIV)
-     p <- parm.p
+     sel.idx <- which(selectable == 1)
+     m <- length(sel.idx)
+     cur.sel <- selected
+     ### Non-selectable parameters are always in the model
+     cur.sel[which(selectable == 0)] <- 1
+     ### The binomial size prior applies to the number of selected
+     ### selectable parameters; always-included parameters are not part
+     ### of it (the documented example sets bin.n to that count)
+     size.logprior <- function(k) dbinom(k, bin.n, bin.p, log=TRUE)
+     ### Density of the auxiliary birth value u = lambda*theta[v], where
+     ### theta is uniform on the unit sphere in R^LIV and lambda ~ U(0,1).
+     ### This is the dimension-matching term required by Green (1995);
+     ### the index-selection probabilities cancel between birth/death.
+     log.g <- function(u) {
+          a <- abs(u)
+          if(a >= 1) return(-Inf)
+          if(LIV == 1) return(-log(2))
+          if(a == 0) return(Inf)
+          if(LIV == 2) return(log(acosh(1/a)) - log(pi))
+          if(LIV == 3) return(log(-log(a)) - log(2))
+          lgamma(LIV/2) - lgamma(1/2) - lgamma((LIV-1)/2) +
+               log(integrate(function(t) (1-t^2)^((LIV-3)/2)/t,
+                    a, 1, rel.tol=1e-8)$value)}
+     n.attempt <- n.accept <- 0
      for (iter in 1:Iterations) {
           ### Print Status
           if(iter %% Status == 0)
@@ -6626,36 +6646,21 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     ",   Proposal: Componentwise,   LP: ",
                     round(Mo0[["LP"]],1), "\n", sep="",
                     file=LogFile, append=TRUE)
-          ### Propose a variable to include/exclude
-          v.change <- sample(LIV, 1, prob=selectable)
-          prop.sel <- cur.sel
-          prop.parm <- cur.parm
-          ### Change proposed size, but not above bin.n
-          if(sum(cur.sel) < bin.n) {
-               prop.sel[v.change] <- 1 - prop.sel[v.change]
-               prop.parm[v.change] <- 1 - prop.parm[v.change]}
-          else if(prop.sel[v.change] == 1) 
-               prop.parm[v.change] <- prop.sel[v.change] <- 0
-          ### Priors
-          prior.cur <- sum(dbern(cur.sel, p[which(selectable == 1)], log=TRUE),
-               dbinom(sum(cur.sel), bin.n, bin.p, log=TRUE))
-          prior.prop <- sum(dbern(prop.sel, p[which(selectable == 1)], log=TRUE),
-               dbinom(sum(prop.sel), bin.n, bin.p, log=TRUE))
-          ### Hit-And-Run Proposal Parameters
+          ### Hit-And-Run Proposal Parameters (Within-Model)
           theta <- rnorm(LIV)
           theta <- theta / sqrt(sum(theta*theta))
           lambda <- runif(1)
           ### Random-Scan Componentwise Estimation (Within-Model)
           ### sample() on a length-1 index k > 1 draws from 1:k; use a
           ### safe permutation instead
-          incl <- which(cur.parm == 1)
+          incl <- which(cur.sel == 1)
           if(length(incl) > 1) incl <- sample(incl)
           for (j in incl) {
-               ### Propose new parameter values
-               temp.post <- Mo0[["parm"]]
-               temp.post[which(temp.post == 0)] <- nonzero.post[which(temp.post == 0)]
-               temp.post[which(cur.parm == 0)] <- 0
-               prop <- Mo0[["parm"]] <- temp.post
+               ### Propose new parameter values; excluded parameters are
+               ### held at zero (the same in the reverse move, since the
+               ### selection indicators do not change within-model)
+               prop <- Mo0[["parm"]]
+               prop[which(cur.sel == 0)] <- 0
                prop[j] <- prop[j] + lambda*theta[j]
                ### Log-Posterior of the proposed state
                Mo1 <- try(Model(prop, Data), silent=!Debug[["DB.Model"]])
@@ -6668,7 +6673,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                               "Current:", round(Mo0[["parm"]][j]),
                               "Proposed:", round(prop[j],5),
                               file=LogFile, append=TRUE)}
-                    Mo1 <- Mo0
+                    Mo1 <- list(LP=-Inf)
                     }
                else if(any(!is.finite(c(Mo1[["LP"]], Mo1[["Dev"]],
                     Mo1[["Monitor"]])))) {
@@ -6681,53 +6686,86 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                               "Current:", round(Mo0[["parm"]][j]),
                               "Proposed:", round(prop[j],5),
                               file=LogFile, append=TRUE)}
-                    Mo1 <- Mo0
+                    Mo1 <- list(LP=-Inf)
                     }
                ### Accept/Reject (Within-Model Move)
+               n.attempt <- n.attempt + 1
                u <- log(runif(1)) < (Mo1[["LP"]] - Mo0[["LP"]])
-               if(u == TRUE) Mo0 <- Mo1
-               if(Mo0[["parm"]][j] != 0) nonzero.post[j] <- Mo0[["parm"]][j]
-               Acceptance <- Acceptance + (u * (1 / sum(cur.parm)))}
+               if(u == TRUE) {
+                    Mo0 <- Mo1
+                    n.accept <- n.accept + 1}}
           ### Random-Scan Componentwise Estimation (Between-Models)
-          prop <- Mo0[["parm"]]
-          prop[v.change] <- prop.sel[v.change]*(prop[v.change] +
-               lambda*theta[v.change])
-          ### Log-Posterior of the proposed state
-          Mo1 <- try(Model(prop, Data), silent=!Debug[["DB.Model"]])
-          if(inherits(Mo1, "try-error")) {
-               if(Debug[["DB.Model"]] == TRUE) {
-                    cat("\nWARNING: Between-models proposal failed for",
-                         Data[["parm.names"]][j], ".\n",
-                         file=LogFile, append=TRUE)
-                    cat("  Iteration:", iter,
-                         "Current:", round(Mo0[["parm"]][j]),
-                         "Proposed:", round(prop[j],5),
-                         file=LogFile, append=TRUE)}
-               Mo1 <- Mo0
-               }
-          else if(any(!is.finite(c(Mo1[["LP"]], Mo1[["Dev"]],
-               Mo1[["Monitor"]])))) {
-               if(Debug[["DB.Model"]] == TRUE) {
-                    cat("\nWARNING: Between-models proposal for",
-                         Data[["parm.names"]][j],
-                         "resulted in non-finite value(s).\n",
-                         file=LogFile, append=TRUE)
-                    cat("  Iteration:", iter,
-                         "Current:", round(Mo0[["parm"]][j]),
-                         "Proposed:", round(prop[j],5),
-                         file=LogFile, append=TRUE)}
-               Mo1 <- Mo0
-               }
-          ### Accept/Reject (Between-Models Move)
-          u <- log(runif(1)) < (Mo1[["LP"]] - Mo0[["LP"]] + prior.prop -
-               prior.cur)
-          if(u == TRUE) {
-               Mo0 <- Mo1
-               cur.sel <- prop.sel
-               cur.parm <- prop.parm}
-          if(Mo0[["parm"]][v.change] != 0)
-               nonzero.post[v.change] <- Mo0[["parm"]][v.change]
-          Acceptance <- Acceptance + (u * (1 / sum(prop.parm)))
+          if(m > 0) {
+               ### Propose a variable to include/exclude
+               v.change <- sel.idx[sample.int(m, 1)]
+               prop.sel <- cur.sel
+               if(prop.sel[v.change] == 1)
+                    prop.sel[v.change] <- 0
+               else if(sum(cur.sel[sel.idx]) < bin.n)
+                    prop.sel[v.change] <- 1
+               ### No flip is possible for an excluded variable at the
+               ### size cap; skip rather than count a no-op as acceptance
+               if(prop.sel[v.change] != cur.sel[v.change]) {
+               ### Fresh auxiliary draw, independent of the current state
+               theta.b <- rnorm(LIV)
+               theta.b <- theta.b / sqrt(sum(theta.b*theta.b))
+               lambda.b <- runif(1)
+               prop <- Mo0[["parm"]]
+               if(prop.sel[v.change] == 1) {
+                    ### Birth: draw the new parameter from density g
+                    prop[v.change] <- lambda.b*theta.b[v.change]
+                    log.ratio <- -log.g(prop[v.change])}
+               else {
+                    ### Death: the current value is the discarded auxiliary
+                    log.ratio <- log.g(Mo0[["parm"]][v.change])
+                    prop[v.change] <- 0}
+               ### Priors: only the changed indicator differs, so the
+               ### other Bernoulli terms cancel
+               prior.cur <- dbern(cur.sel[v.change], parm.p[v.change],
+                    log=TRUE) + size.logprior(sum(cur.sel[sel.idx]))
+               prior.prop <- dbern(prop.sel[v.change], parm.p[v.change],
+                    log=TRUE) + size.logprior(sum(prop.sel[sel.idx]))
+               ### Log-Posterior of the proposed state
+               Mo1 <- try(Model(prop, Data), silent=!Debug[["DB.Model"]])
+               if(inherits(Mo1, "try-error")) {
+                    if(Debug[["DB.Model"]] == TRUE) {
+                         cat("\nWARNING: Between-models proposal failed for",
+                              Data[["parm.names"]][v.change], ".\n",
+                              file=LogFile, append=TRUE)
+                         cat("  Iteration:", iter,
+                              "Current:", round(Mo0[["parm"]][v.change]),
+                              "Proposed:", round(prop[v.change],5),
+                              file=LogFile, append=TRUE)}
+                    Mo1 <- list(LP=-Inf)
+                    }
+               else if(any(!is.finite(c(Mo1[["LP"]], Mo1[["Dev"]],
+                    Mo1[["Monitor"]])))) {
+                    if(Debug[["DB.Model"]] == TRUE) {
+                         cat("\nWARNING: Between-models proposal for",
+                              Data[["parm.names"]][v.change],
+                              "resulted in non-finite value(s).\n",
+                              file=LogFile, append=TRUE)
+                         cat("  Iteration:", iter,
+                              "Current:", round(Mo0[["parm"]][v.change]),
+                              "Proposed:", round(prop[v.change],5),
+                              file=LogFile, append=TRUE)}
+                    Mo1 <- list(LP=-Inf)
+                    }
+               ### Accept/Reject (Between-Models Move)
+               n.attempt <- n.attempt + 1
+               ### If both states are outside the size prior's support
+               ### (e.g., initial values above bin.n), let deaths proceed
+               ### so the chain can move back into support
+               prior.diff <- if(prior.cur == -Inf && prior.prop == -Inf) 0
+                    else prior.prop - prior.cur
+               log.alpha <- Mo1[["LP"]] - Mo0[["LP"]] + prior.diff +
+                    log.ratio
+               if(is.nan(log.alpha)) log.alpha <- -Inf
+               u <- log(runif(1)) < log.alpha
+               if(u == TRUE) {
+                    Mo0 <- Mo1
+                    cur.sel <- prop.sel
+                    n.accept <- n.accept + 1}}}
           ### Save Thinned Samples
           if(iter %% Thinning == 0) {
                t.iter <- floor(iter / Thinning) + 1
@@ -6736,7 +6774,8 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                Mon[t.iter,] <- Mo0[["Monitor"]]}
           }
      ### Output
-     out <- list(Acceptance=Acceptance,
+     out <- list(Acceptance=if(n.attempt > 0)
+          n.accept / n.attempt * Iterations else 0,
           Dev=Dev,
           DiagCovar=DiagCovar,
           Mon=Mon,
