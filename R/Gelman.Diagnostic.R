@@ -18,7 +18,8 @@ Gelman.Diagnostic <- function(x, confidence=0.95, transform=FALSE)
           Burn[i] <- x[[i]]$Rec.BurnIn.Thinned
           Ntot[i] <- nrow(x[[i]]$Posterior1)
           if(Burn[i] >= Ntot[i]) Niter[i] <- Ntot[i]
-          if(Burn[i] < Ntot[i]) Niter[i] <- Ntot[i] - Burn[i]
+          ### Rows Burn:Ntot are retained below, i.e. Ntot - Burn + 1
+          if(Burn[i] < Ntot[i]) Niter[i] <- Ntot[i] - Burn[i] + 1
           Nvar[i] <- x[[i]]$Parameters}
      if(length(unique(Ntot)) != 1)
           stop("Total number of iterations differs with demonoid objects.")

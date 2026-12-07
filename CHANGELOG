@@ -1,3 +1,11 @@
+2026-12-07 Fixed Gelman.Diagnostic: Niter now counts the retained rows
+           Burn:Ntot (Ntot - Burn + 1, was Ntot - Burn), so B and the
+           variance weighting use the actual sample count. Point
+           estimates and upper C.I. now match coda::gelman.diag exactly
+           on the same retained samples (previously differed by ~1e-6,
+           slightly anti-conservative). Note this remains the original
+           Gelman-Rubin statistic, not split-Rhat: identical within-chain
+           trends across chains are invisible to it.
 2026-12-07 Fixed Slice (.mcmcslice): the Nominal branch now initializes
            prop from the current state at the start of each component
            update. Previously prop was undefined when Nominal was the
