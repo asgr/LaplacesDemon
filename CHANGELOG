@@ -1,3 +1,11 @@
+2026-12-07 Fixed MCMCMC parallel tempering (.mcmcmcmcmc): the coolest
+           chain's saved state is now re-saved after any accepted swap
+           involving it (previously only swap[1] == coolest triggered the
+           re-save, so half of accepted swaps left thinned/Dev/Mon holding
+           the pre-swap state); workers receive the current proposal rows
+           explicitly instead of relying on a stale exported prop matrix;
+           non-finite MH and swap acceptance rejects instead of accepting.
+           Added regression test.
 2026-12-07 Fixed Slice sampler (.mcmcslice): interval collapse now keeps
            the current point instead of accepting the last rejected
            (below-slice) proposal in the Continuous and Ordinal branches;

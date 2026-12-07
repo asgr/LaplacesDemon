@@ -5165,8 +5165,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
      cat("\n##################################################\n",
           file=LogFile, append=TRUE)
      on.exit(stopCluster(cl))
-     varlist <- unique(c(ls(), ls(envir=.GlobalEnv),
-          ls(envir=parent.env(environment()))))
+     varlist <- unique(c(ls(), ls(envir=.GlobalEnv)))
      clusterExport(cl, varlist=varlist, envir=environment())
      clusterSetRNGStream(cl)
      wd <- getwd()
@@ -5198,9 +5197,13 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           ### Propose new parameter values
           for (i in 1:CPUs)
                prop[i,] <- Mo0[[i]][["parm"]] + rbind(rnorm(LIV)) %*% U
-          ### Log-Posterior of the proposed state
-          Mo1 <- parLapply(cl, 1:CPUs, function(x)
-               try(Model(prop[x,], Data), silent=!Debug[["DB.Model"]]))
+          ### Log-Posterior of the proposed state: pass the current rows
+          ### explicitly (extra positional args would be swallowed and the
+          ### workers would use a stale exported prop)
+          Mo1 <- parLapply(cl, lapply(1:CPUs, function(i) prop[i,]),
+               function(row, Model, Data, silent)
+               try(Model(row, Data), silent=silent),
+               Model, Data, !Debug[["DB.Model"]])
           for (i in 1:CPUs) {
                if(inherits(Mo1[[i]], "try-error")) {
                     if(Debug[["DB.Model"]] == TRUE) {
@@ -5228,7 +5231,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                log.u <- log(runif(1))
                log.alpha <- (Mo1[[i]][["LP"]] - Mo0[[i]][["LP"]]) /
                     Temperature[i]
-               if(!is.finite(log.alpha)) log.alpha <- 0
+               if(!is.finite(log.alpha)) log.alpha <- -Inf
                if(log.u < log.alpha) {
                     Mo0[[i]] <- Mo1[[i]]
                     if(i == coolest) {
@@ -5244,16 +5247,17 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                Temperature[swap[2]]} +
                {(Mo0[[swap[2]]][["LP"]] - Mo0[[swap[1]]][["LP"]]) /
                Temperature[swap[1]]}
-          if(!is.finite(log.alpha)) log.alpha <- 0
+          if(!is.finite(log.alpha)) log.alpha <- -Inf
           if(log.u < log.alpha) {
                Acceptance.swap <- Acceptance.swap + 1
                temp <- Mo0[[swap[2]]]
                Mo0[[swap[2]]] <- Mo0[[swap[1]]]
                Mo0[[swap[1]]] <- temp
-               if({swap[1] == coolest} & {iter %% Thinning == 0}) {
-                    thinned[t.iter,] <- Mo0[[swap[1]]][["parm"]]
-                    Dev[t.iter] <- Mo0[[swap[1]]][["Dev"]]
-                    Mon[t.iter,] <- Mo0[[swap[1]]][["Monitor"]]}}
+               ### Re-save whenever EITHER swapped chain is the coolest
+               if({coolest %in% swap} & {iter %% Thinning == 0}) {
+                    thinned[t.iter,] <- Mo0[[coolest]][["parm"]]
+                    Dev[t.iter] <- Mo0[[coolest]][["Dev"]]
+                    Mon[t.iter,] <- Mo0[[coolest]][["Monitor"]]}}
           }
      cat("\nSwap Acceptance Rate:",
           round(Acceptance.swap / Iterations, 5), "\n", file=LogFile,
