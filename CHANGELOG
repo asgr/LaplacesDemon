@@ -1,3 +1,12 @@
+2026-12-07 Fixed delayed-rejection bugs in DRAM and DRM (.mcmcdram, .mcmcdrm):
+           second-stage acceptance now includes the first-stage proposal
+           density ratio q1(z,y)/q1(x,y) and rejects when the reverse
+           first-stage move would surely be accepted, instead of coercing
+           non-finite acceptance terms to zero; DRAM now saves the accepted
+           second-stage state (Mo2) to thinned/Dev/Mon rather than the
+           rejected first proposal (Mo1), saving once per iteration after
+           both acceptance decisions; the second-stage proposal kernel now
+           always matches the first-stage kernel. Added regression tests.
 2026-02-15 Fixed documentation bugs: 
            github.com/LaplacesDemonR/LaplacesDemon/pull/48
            replaced class(x) == "class" with inherits(x, "class")

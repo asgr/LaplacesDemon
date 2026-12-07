@@ -16,7 +16,9 @@ Authors@R: c(person("Byron", "Hall", role = "aut"),
     email="singmann+LaplacesDemon@gmail.com", role="cre"))
 Depends: R (>= 3.0.0)
 Imports: parallel, grDevices, graphics, stats, utils
-Suggests: KernSmooth
+Suggests: KernSmooth,
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
 ByteCompile: TRUE
 Description: Provides a complete environment for Bayesian inference using a variety of different samplers (see ?LaplacesDemon for an overview).
 License: MIT + file LICENSE
