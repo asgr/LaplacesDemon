@@ -1,4 +1,12 @@
-2026-12-07 Fixed delayed-rejection bugs in DRAM and DRM (.mcmcdram, .mcmcdrm):
+2026-12-07 Fixed AIES (.mcmcaies): stretch variable now drawn from
+           g(z) proportional to 1/sqrt(z) on [1/beta, beta] as required by
+           the (LIV-1)*log(z) acceptance ratio (was 1/sqrt(U(1/beta,beta)),
+           which collapsed 1-D chains and biased all dimensions); parallel
+           path now evaluates the current proposals (workers previously
+           used a stale exported matrix), updates half-ensembles
+           conditional on the other half, uses per-walker stretch factors
+           in acceptance, and handles worker errors; non-finite acceptance
+           now rejects instead of accepting. Added regression test.2026-12-07 Fixed delayed-rejection bugs in DRAM and DRM (.mcmcdram, .mcmcdrm):
            second-stage acceptance now includes the first-stage proposal
            density ratio q1(z,y)/q1(x,y) and rejects when the reverse
            first-stage move would surely be accepted, instead of coercing

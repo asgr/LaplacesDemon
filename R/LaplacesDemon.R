@@ -2487,7 +2487,8 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     Mon[t.iter,] <- Mo0[[1]][["Monitor"]]}
                for (i in 1:Nc) {
                     ### Propose new parameter values with stretch move
-                    z <- 1 / sqrt(runif(1, 1 / beta, beta))
+                    ### g(z) proportional to 1/sqrt(z) on [1/beta, beta]
+                    z <- ((beta - 1)*runif(1) + 1)^2 / beta
                     s <- sample(c(1:Nc)[-i], 1)
                     prop <- Mo0[[s]][["parm"]] +
                          z*(Mo0[[i]][["parm"]] - Mo0[[s]][["parm"]])
@@ -2523,7 +2524,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     log.u <- log(runif(1))
                     log.alpha <- (LIV-1)*log(z) + Mo1[["LP"]] -
                          Mo0[[i]][["LP"]]
-                    if(!is.finite(log.alpha)) log.alpha <- 0
+                    if(!is.finite(log.alpha)) log.alpha <- -Inf
                     else if(log.u < log.alpha) {
                          Mo0[[i]] <- Mo1
                          if(i == 1) {
@@ -2553,14 +2554,17 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           cat("\n##################################################\n",
                file=LogFile, append=TRUE)
           on.exit(stopCluster(cl))
-          varlist <- unique(c(ls(), ls(envir=.GlobalEnv),
-          ls(envir=parent.env(environment()))))
+          ### Only local objects are needed: Model and Data are passed
+          ### to the workers as arguments, and exporting the namespace
+          ### imports environment is both unnecessary and very slow.
+          varlist <- unique(c(ls(), ls(envir=.GlobalEnv)))
           clusterExport(cl, varlist=varlist, envir=environment())
           clusterSetRNGStream(cl)
           wd <- getwd()
           clusterExport(cl, varlist=c("Packages", "Dyn.libs", "wd"),
                envir=environment())
-          model.wrapper <- function(x, ...)
+          model.wrapper <- function(row, Model, Data, Packages,
+               Dyn.libs, wd)
                {
                if(!is.null(Packages)) {
                     sapply(Packages,
@@ -2571,9 +2575,14 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          function(x) dyn.load(paste(wd, x, sep = "/")))
                     on.exit(sapply(Dyn.libs,
                          function(x) dyn.unload(paste(wd, x, sep = "/"))))}
-               Model(prop[x,], Data)
+               Model(row, Data)
                }
+          ### Avoid capturing the evaluation frame (which holds the cluster
+          ### object) in the closure: serializing it per task is circular
+          ### and prohibitively slow.
+          environment(model.wrapper) <- .GlobalEnv
           prop <- Z
+          z.vec <- numeric(Nc)
           batch1 <- 1:(Nc/2)
           batch2 <- batch1 + (Nc/2)
           for (iter in 1:Iterations) {
@@ -2587,44 +2596,60 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     thinned[t.iter,] <- Mo0[[1]][["parm"]]
                     Dev[t.iter] <- Mo0[[1]][["Dev"]]
                     Mon[t.iter,] <- Mo0[[1]][["Monitor"]]}
-               for (i in 1:Nc) {
-                    ### Propose new parameter values with stretch move
-                    z <- 1 / sqrt(runif(1, 1 / beta, beta))
-                    if(i <= (Nc/2)) s <- sample(batch2, 1)
-                    else s <- sample(batch1, 1)
-                    prop[i,] <- Mo0[[s]][["parm"]] +
-                         z*(Mo0[[i]][["parm"]] - Mo0[[s]][["parm"]])
-                    if(i == 1 & iter %% Status == 0) 
-                         cat(",   Proposal: Multivariate\n", file=LogFile,
-                              append=TRUE)}
-               ### Log-Posterior of the proposed state
-               Mo1 <- clusterApply(cl, 1:Nc, model.wrapper,
-                    Model, Data, prop)
-               for (i in 1:Nc) {
-                    if(any(!is.finite(c(Mo1[[i]][["LP"]],
-                         Mo1[[i]][["Dev"]], Mo1[[i]][["Monitor"]])))) {
-                         if(Debug[["DB.Model"]] == TRUE) {
-                              cat("\nWARNING: Proposal in walker", i,
-                                   "resulted in non-finite value(s).\n",
-                                   file=LogFile, append=TRUE)
-                              cat("  Iteration:", iter, "Proposal:\n",
-                                   paste("c(",paste(prop[i,],
-                                   collapse=","),")",sep=""), "\n",
+               ### Update each half-ensemble conditional on the other half
+               for (batch in list(batch1, batch2)) {
+                    for (i in batch) {
+                         ### g(z) proportional to 1/sqrt(z) on [1/beta, beta]
+                         z.vec[i] <- ((beta - 1)*runif(1) + 1)^2 / beta
+                         if(i <= (Nc/2)) s <- sample(batch2, 1)
+                         else s <- sample(batch1, 1)
+                         prop[i,] <- Mo0[[s]][["parm"]] +
+                              z.vec[i]*(Mo0[[i]][["parm"]] -
+                              Mo0[[s]][["parm"]])
+                         if(i == 1 & iter %% Status == 0) 
+                              cat(",   Proposal: Multivariate\n",
                                    file=LogFile, append=TRUE)}
-                         Mo1[[i]] <- Mo0[[i]]}
-                    ### Accept/Reject
-                    log.u <- log(runif(1))
-                    log.alpha <- (LIV-1)*log(z) + Mo1[[i]][["LP"]] -
-                         Mo0[[i]][["LP"]]
-                    if(!is.finite(log.alpha)) log.alpha <- 0
-                    else if(log.u < log.alpha) {
-                         Mo0[[i]] <- Mo1[[i]]
-                         if(i == 1) {
-                              Acceptance <- Acceptance + 1
-                              if(iter %% Thinning == 0) {
-                                   thinned[t.iter,] <- Mo1[[i]][["parm"]]
-                                   Dev[t.iter] <- Mo1[[i]][["Dev"]]
-                                   Mon[t.iter,] <- Mo1[[i]][["Monitor"]]}
+                    ### Log-Posterior of the proposed states
+                    Mo1 <- clusterApply(cl, lapply(batch,
+                         function(i) prop[i,]), model.wrapper, Model,
+                         Data, Packages, Dyn.libs, wd)
+                    for (k in seq_along(batch)) {
+                         i <- batch[k]
+                         if(inherits(Mo1[[k]], "try-error")) {
+                              if(Debug[["DB.Model"]] == TRUE) {
+                                   cat("\nWARNING: Proposal failed in",
+                                        "walker", i, ".\n", file=LogFile,
+                                        append=TRUE)
+                                   cat("  Iteration:", iter, "Proposal:\n",
+                                        paste("c(",paste(prop[i,],
+                                        collapse=","),")",sep=""), "\n",
+                                        file=LogFile, append=TRUE)}
+                              Mo1[[k]] <- Mo0[[i]]}
+                         else if(any(!is.finite(c(Mo1[[k]][["LP"]],
+                              Mo1[[k]][["Dev"]], Mo1[[k]][["Monitor"]])))) {
+                              if(Debug[["DB.Model"]] == TRUE) {
+                                   cat("\nWARNING: Proposal in walker", i,
+                                        "resulted in non-finite value(s).\n",
+                                        file=LogFile, append=TRUE)
+                                   cat("  Iteration:", iter, "Proposal:\n",
+                                        paste("c(",paste(prop[i,],
+                                        collapse=","),")",sep=""), "\n",
+                                        file=LogFile, append=TRUE)}
+                              Mo1[[k]] <- Mo0[[i]]}
+                         ### Accept/Reject
+                         log.u <- log(runif(1))
+                         log.alpha <- (LIV-1)*log(z.vec[i]) +
+                              Mo1[[k]][["LP"]] - Mo0[[i]][["LP"]]
+                         if(!is.finite(log.alpha)) log.alpha <- -Inf
+                         else if(log.u < log.alpha) {
+                              Mo0[[i]] <- Mo1[[k]]
+                              if(i == 1) {
+                                   Acceptance <- Acceptance + 1
+                                   if(iter %% Thinning == 0) {
+                                        thinned[t.iter,] <- Mo1[[k]][["parm"]]
+                                        Dev[t.iter] <- Mo1[[k]][["Dev"]]
+                                        Mon[t.iter,] <- Mo1[[k]][["Monitor"]]}
+                                   }
                               }
                          }
                     }
