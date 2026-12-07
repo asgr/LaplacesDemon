@@ -1,3 +1,8 @@
+2026-12-07 Fixed MTM (.mcmcmtm): the selected proposal Mo2 now has the
+           same non-finite LP/Dev/Monitor guard as every other Model call
+           (previously a non-finite selected state could be accepted
+           because logadd silently drops -Inf entries from the reference
+           sum). Added regression test.
 2026-12-07 Fixed OHSS (.mcmcohss): a failed or non-finite proposal now
            shrinks the hyperrectangle instead of counting as slice
            acceptance; the final VarCov assignment no longer crashes when

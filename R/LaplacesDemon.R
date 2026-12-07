@@ -5436,6 +5436,19 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                               "Proposed:", round(prop5[j],5),
                               file=LogFile, append=TRUE)}
                     Mo2 <- Mo0}
+               else if(any(!is.finite(c(Mo2[["LP"]], Mo2[["Dev"]],
+                    Mo2[["Monitor"]])))) {
+                    if(Debug[["DB.Model"]] == TRUE) {
+                         cat("\nWARNING: Proposal resulted in non-finite",
+                              "value(s).\n", file=LogFile, append=TRUE)
+                         cat("  Iteration:", iter,
+                              "Current:", round(Mo0[["parm"]][j]),
+                              "Proposed:", round(prop5[j],5),
+                              file=LogFile, append=TRUE)}
+                    ### Keep the current state; a non-finite selected
+                    ### proposal must not be accepted via logadd dropping
+                    ### -Inf entries from the reference sum
+                    Mo2 <- Mo0}
                prop3 <- c(rnorm(K-1, Mo2[["parm"]][j], tuning[j]),
                     Mo2[["parm"]][j])
                prop4 <- prop1
