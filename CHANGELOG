@@ -1,3 +1,8 @@
+2026-12-07 Fixed USMWG (.mcmcusmwg): Begin=1 no longer drops the first
+           dynamic row (1:(Begin-1) evaluates to c(1,0)); the current state
+           is re-evaluated at each iteration's static parameters so the
+           acceptance ratio uses the same conditional target as the
+           proposal. Added regression test.
 2026-12-07 Fixed USAMWG (.mcmcusamwg): Begin=1 no longer drops the first
            dynamic row (1:(Begin-1) evaluates to c(1,0)); the current state
            is re-evaluated at each iteration's static parameters so the

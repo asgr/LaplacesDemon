@@ -8663,7 +8663,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
      for (k in 1:ncol(Dyn)) {for (t in 1:nrow(Dyn)) {
           Dyn[t,k] <- which(parm.names == Dyn[t,k])}}
      Dyn <- matrix(as.numeric(Dyn), nrow(Dyn), ncol(Dyn))
-     Dyn <- matrix(Dyn[-c(1:(Begin-1)),], nrow(Dyn)-Begin+1, ncol(Dyn))
+     ### 1:(Begin-1) is c(1,0) when Begin=1, which would drop row 1
+     if(Begin > 1)
+          Dyn <- matrix(Dyn[-c(1:(Begin-1)),], nrow(Dyn)-Begin+1, ncol(Dyn))
      n.samples <- nrow(Fit$Posterior1)
      mults <- Iterations / n.samples
      samps <- rep(1:n.samples, each=mults)
@@ -8682,12 +8684,17 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     file=LogFile, append=TRUE)
           ### Store Current Posterior
           if(iter > 1) post[iter,as.vector(Dyn)] <- post[iter-1,as.vector(Dyn)]
-          ### Save Thinned Samples
-          if(iter %% Thinning == 0) {
-               t.iter <- floor(iter / Thinning) + 1
-               thinned[t.iter,] <- Mo0[["parm"]]
-               Dev[t.iter] <- Mo0[["Dev"]]
-               Mon[t.iter,] <- Mo0[["Monitor"]]}
+          ### Re-evaluate at the current static parameters so the acceptance
+          ### ratio refers to the same conditional target as the proposal
+          Mo0 <- try(Model(post[iter,], Data), silent=!Debug[["DB.Model"]])
+          if(inherits(Mo0, "try-error") ||
+               any(!is.finite(c(Mo0[["LP"]], Mo0[["Dev"]],
+               Mo0[["Monitor"]])))) {
+               if(iter > 1) {
+                    post[iter,as.vector(Dyn)] <- post[iter-1,as.vector(Dyn)]
+                    Mo0 <- Model(post[iter,], Data)}
+               else stop("The model failed at the initial values.",
+                    file=LogFile, append=TRUE)}
           ### Select Order of Parameters
           if(ncol(Dyn) == 1) dynsample <- sample(Dyn)
           else dynsample <- as.vector(apply(Dyn, 1, sample))
