@@ -1,3 +1,10 @@
+2026-12-07 Fixed MALA (.mcmcmala): acceptance now includes the Hastings
+           proposal-density ratio for the asymmetric gradient-drift
+           proposal (was LP-only, which froze the chain: acceptance 0 and
+           variance 0.004 on N(0,1)); sigma adaptation uses the current
+           iteration's acceptance probability, defaulting to 0 on failed
+           proposals instead of a stale or undefined log.alpha; non-finite
+           acceptance rejects. Added regression test.
 2026-12-07 Fixed AIES (.mcmcaies): stretch variable now drawn from
            g(z) proportional to 1/sqrt(z) on [1/beta, beta] as required by
            the (LIV-1)*log(z) acceptance ratio (was 1/sqrt(U(1/beta,beta)),

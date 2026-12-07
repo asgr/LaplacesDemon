@@ -5052,6 +5052,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     round(Mo0[["LP"]],1), "\n", sep="",
                     file=LogFile, append=TRUE)
           ### Propose new parameter values
+          ### alpha.hat defaults to 0 so a failed proposal (Mo1 <- Mo0,
+          ### acceptance skipped) shrinks the scale instead of reusing a
+          ### stale or undefined log.alpha.
+          alpha.hat <- 0
           gr <- partial(Model, Mo0[["parm"]], Data)
           Dx <- {delta/max(delta, abs(gr))}*gr
           gamm <- min(gamma.const/iter, 1)
@@ -5063,9 +5067,8 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          "proposal in iteration", iter, ".\n",
                          file=LogFile, append=TRUE)
                U <- chol(as.positive.definite(sigma2*Lambda))}
-          prop <- as.vector((Mo0[["parm"]] +
-               {sigma2/2}*as.vector(Lambda %*% Dx)*Dx) +
-               rbind(rnorm(LIV)) %*% U)
+          mean.x <- Mo0[["parm"]] + {sigma2/2}*as.vector(Lambda %*% Dx)
+          prop <- as.vector(mean.x + rbind(rnorm(LIV)) %*% U)
           ### Log-Posterior of the proposed state
           Mo1 <- try(Model(prop, Data), silent=!Debug[["DB.Model"]])
           if(inherits(Mo1, "try-error")) {
@@ -5088,10 +5091,19 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                Mo1 <- Mo0
                }
           else {
-               ### Accept/Reject
+               ### Accept/Reject: the Langevin proposal is asymmetric, so
+               ### the Hastings ratio q(prop -> current)/q(current -> prop)
+               ### is required. Both kernels share covariance sigma2*Lambda.
+               gr1 <- partial(Model, Mo1[["parm"]], Data)
+               Dy <- {delta/max(delta, abs(gr1))}*gr1
+               mean.y <- Mo1[["parm"]] + {sigma2/2}*as.vector(Lambda %*% Dy)
+               wx <- backsolve(U, prop - mean.x, transpose=TRUE)
+               wy <- backsolve(U, Mo0[["parm"]] - mean.y, transpose=TRUE)
                log.u <- log(runif(1))
-               log.alpha <- Mo1[["LP"]] - Mo0[["LP"]]
-               if(!is.finite(log.alpha)) log.alpha <- 0
+               log.alpha <- Mo1[["LP"]] - Mo0[["LP"]] +
+                    0.5*(sum(wx^2) - sum(wy^2))
+               if(!is.finite(log.alpha)) log.alpha <- -Inf
+               alpha.hat <- min(exp(log.alpha), 1)
                if(log.u < log.alpha) {
                     Mo0 <- Mo1
                     Acceptance <- Acceptance + 1}}
@@ -5109,7 +5121,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           else mu <- {A/norm.mu}*mu.prop
           ### Adapt sigma
           sigma2 <- interval(sqrt(sigma2) +
-               gamm*(min(exp(log.alpha),1) - alpha.star),
+               gamm*(alpha.hat - alpha.star),
                epsilon[1], A, reflect=FALSE)^2
           ### Save Thinned Samples
           if(iter %% Thinning == 0) {
