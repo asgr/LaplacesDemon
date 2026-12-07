@@ -713,6 +713,14 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     Specs[["selected"]] <- rep(1, length(Initial.Values))
                     cat("\nselected now has the correct length, all set to 1.\n",
                          file=LogFile, append=TRUE)}
+               if(!is.null(Specs[["birth"]])) {
+                    if(!is.list(Specs[["birth"]]) ||
+                         !identical(Specs[["birth"]][["dist"]], "norm") ||
+                         length(Specs[["birth"]][["sd"]]) != 1 ||
+                         !is.finite(Specs[["birth"]][["sd"]]) ||
+                         Specs[["birth"]][["sd"]] <= 0)
+                         stop("Specs$birth must be NULL or a list with dist=\"norm\" and a positive finite scalar sd.",
+                              file=LogFile, append=TRUE)}
                }
           else if(Algorithm == "RSS") {
                Algorithm <- "Reflective Slice Sampler"
@@ -6615,6 +6623,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
      parm.p <- Specs[["parm.p"]]
      selectable <- Specs[["selectable"]]
      selected <- Specs[["selected"]]
+     birth <- Specs[["birth"]]
      sel.idx <- which(selectable == 1)
      m <- length(sel.idx)
      cur.sel <- selected
@@ -6629,6 +6638,11 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
      ### This is the dimension-matching term required by Green (1995);
      ### the index-selection probabilities cancel between birth/death.
      log.g <- function(u) {
+          ### Optional full-support birth: u ~ N(0, sd^2). The
+          ### dimension-matching map is the identity (Jacobian 1), so
+          ### this density replaces g in the birth/death ratio terms.
+          if(!is.null(birth))
+               return(dnorm(u, 0, birth[["sd"]], log=TRUE))
           a <- abs(u)
           if(a >= 1) return(-Inf)
           if(LIV == 1) return(-log(2))
@@ -6707,13 +6721,16 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                ### size cap; skip rather than count a no-op as acceptance
                if(prop.sel[v.change] != cur.sel[v.change]) {
                ### Fresh auxiliary draw, independent of the current state
-               theta.b <- rnorm(LIV)
-               theta.b <- theta.b / sqrt(sum(theta.b*theta.b))
-               lambda.b <- runif(1)
+               if(is.null(birth)) {
+                    theta.b <- rnorm(LIV)
+                    theta.b <- theta.b / sqrt(sum(theta.b*theta.b))
+                    lambda.b <- runif(1)
+                    u.b <- lambda.b*theta.b[v.change]}
+               else u.b <- rnorm(1, 0, birth[["sd"]])
                prop <- Mo0[["parm"]]
                if(prop.sel[v.change] == 1) {
                     ### Birth: draw the new parameter from density g
-                    prop[v.change] <- lambda.b*theta.b[v.change]
+                    prop[v.change] <- u.b
                     log.ratio <- -log.g(prop[v.change])}
                else {
                     ### Death: the current value is the discarded auxiliary
