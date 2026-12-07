@@ -1,3 +1,6 @@
+2026-12-07 Version 16.1.9: sampler audit release. All fixes below were
+           verified numerically against analytic targets and carry
+           regression or verification tests (97 tests).
 2026-12-07 Sampler audit summary: entries below marked (MAJOR) are
            breaking bugs -- crashes or hangs, frozen/collapsed chains,
            grossly wrong stationary distributions, or saved samples
