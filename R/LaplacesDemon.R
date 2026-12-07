@@ -6839,7 +6839,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     reflections <- reflections + 1
                     prop <- prop0
                     g <- partial(Model, prop, Data)
-                    p <- p - 2*g*{(t(p) %*% g) / Norm(g)^2}}}
+                    p <- p - 2*g*as.vector((t(p) %*% g) / Norm(g)^2)}}
           Mo1 <- try(Model(prop, Data), silent=!Debug[["DB.Model"]])
           if(inherits(Mo1, "try-error")) {
                if(Debug[["DB.Model"]] == TRUE) {

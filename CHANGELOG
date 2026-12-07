@@ -1,3 +1,12 @@
+2026-12-07 Verified CHARM, RSS, SMWG, and pCN by moment recovery against
+           analytic targets (N(0,I), correlated normals, and the pCN
+           conjugate posterior under its likelihood-only LP convention);
+           all four recover means, variances, and covariances. Added
+           verification tests for each. Fixed a deprecation warning in
+           RSS (.mcmcrss): the reflection update multiplied by the
+           length-1 matrix from t(p) %*% g; now as.vector(). The
+           sample(Dyn) length-1 trap in SMWG only perturbs scan order
+           (each componentwise step stays valid), so it is left as-is.
 2026-12-07 Fixed RJ (.mcmcrj): the between-models acceptance ratio now
            includes the auxiliary birth density g(u) for u = lambda*theta
            (Green 1995 dimension matching); without it, included N(0,1)
