@@ -1,3 +1,12 @@
+2026-12-07 Fixed t-walk (.mcmctwalk): the traverse move's support check
+           compared the proposal to Mo1.2[["LP"]] instead of
+           Mo1.2[["parm"]], so half of all traverse moves were
+           unconditionally rejected; blow and hop reverse-kernel densities
+           now use the reverse scale computed from the moved pair
+           (sigma' = max|x - yp|, /3 for hop) instead of reusing the
+           forward sigma, which biased the stationary distribution
+           (N(0,1) variance 0.90, now 1.00); removed a discarded duplicate
+           draw in Simh3. Added regression test.
 2026-12-07 Fixed RAM (.mcmcram): adaptation now factors the UPDATED
            covariance VarCov.test instead of the old VarCov in both the
            multivariate and blockwise branches (the stale factor broke the

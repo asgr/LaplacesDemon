@@ -7693,7 +7693,6 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           {
           phi <- runif(dim) < pphi
           sigma <- max(phi*abs(xp - x))
-          x + sigma*rnorm(dim)*phi
           return(list(rt=x + sigma*rnorm(dim)*phi, nphi=sum(phi),
                sigma=sigma))
           }
@@ -7746,7 +7745,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     if(!inherits(Mo1.2, "try-error")) {
                          check1 <- TRUE
                          if(is.finite(Mo1.2[["LP"]]) &
-                              identical(yp, as.vector(Mo1.2[["LP"]])))
+                              identical(yp, as.vector(Mo1.2[["parm"]])))
                               check2 <- TRUE}
                     if(check1 & check2) {
                          propUp <- Mo1.2[["LP"]] * -1 ### Symmetric Proposal
@@ -7859,8 +7858,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                               check2 <- TRUE}
                     if(check1 & check2 & !identical(yp, x)) {
                          propUp <- Mo1.2[["LP"]] * -1
-                         W1 <- G3U(nphi, sigma,  yp, xp,  x)
-                         W2 <- G3U(nphi, sigma,  xp, yp,  x)
+                         ### Reverse kernel scale uses the moved pair (x, yp)
+                         sigma.rev <- max(abs(x - yp))
+                         W1 <- G3U(nphi, sigma,     yp, xp, x)
+                         W2 <- G3U(nphi, sigma.rev, xp, yp, x)
                          A <- exp((U - propU) + (Up - propUp) + (W1 - W2))}
                     else {
                          propUp <- NULL
@@ -7885,8 +7886,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                               check2 <- TRUE}
                     if(check1 & check2 & !identical(y, xp)) {
                          propU <- Mo1.1[["LP"]] * -1
-                         W1 <- G3U(nphi, sigma, y, x, xp)
-                         W2 <- G3U(nphi, sigma, x, y, xp)
+                         ### Reverse kernel scale uses the moved pair (y, xp)
+                         sigma.rev <- max(abs(y - xp))
+                         W1 <- G3U(nphi, sigma,     y, x, xp)
+                         W2 <- G3U(nphi, sigma.rev, x, y, xp)
                          A <- exp((U - propU) + (Up - propUp) + (W1 - W2))}
                     else {
                          propU <- NULL
@@ -7915,8 +7918,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                               check2 <- TRUE}
                     if(check1 & check2 & !identical(yp, x)) {
                          propUp <- Mo1.2[["LP"]] * -1
-                         W1 <- G4U(nphi, sigma, yp, xp, x)
-                         W2 <- G4U(nphi, sigma, xp, yp, x)
+                         ### Reverse kernel scale uses the moved pair (x, yp)
+                         sigma.rev <- max(abs(x - yp))/3
+                         W1 <- G4U(nphi, sigma,     yp, xp, x)
+                         W2 <- G4U(nphi, sigma.rev, xp, yp, x)
                          A <- exp((U - propU) + (Up - propUp) + (W1 - W2))}
                     else {
                          propUp <- NULL
@@ -7941,8 +7946,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                               check2 <- TRUE}
                     if(check1 & check2 & !identical(y, xp)) {
                          propU <- Mo1.1[["LP"]] * -1
-                         W1 <- G4U(nphi, sigma, y, x, xp)
-                         W2 <- G4U(nphi, sigma, x, y, xp)
+                         ### Reverse kernel scale uses the moved pair (y, xp)
+                         sigma.rev <- max(abs(y - xp))/3
+                         W1 <- G4U(nphi, sigma,     y, x, xp)
+                         W2 <- G4U(nphi, sigma.rev, x, y, xp)
                          A <- exp((U - propU) + (Up - propUp) + (W1 - W2))}
                     else {
                          propU <- NULL
