@@ -13,7 +13,9 @@ Authors@R: c(person("Byron", "Hall", role = "aut"),
     person(given="Stephane", family="Laurent", role = "ctb"),
     person(given="Quentin F.", family="Gronau", role = "ctb"),
     person(given="Henrik", family="Singmann", 
-    email="singmann+LaplacesDemon@gmail.com", role="cre"))
+    email="singmann+LaplacesDemon@gmail.com", role="cre"),
+    person(given="Aaron", family="Robotham", role="ctb",
+    comment="sampler audit and fixes"))
 Depends: R (>= 3.0.0)
 Imports: parallel, grDevices, graphics, stats, utils
 Suggests: KernSmooth,
