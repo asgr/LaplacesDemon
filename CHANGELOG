@@ -1,3 +1,10 @@
+2026-12-07 Fixed RJ (.mcmcrj): the within-model random scan no longer uses
+           sample() on a possibly length-1 index vector (sample(k) for a
+           single included index k > 1 draws from 1:k, updating EXCLUDED
+           parameters); a safe permutation is used instead. The deeper
+           birth/death proposal-ratio and state-mutation issues are
+           algorithm-design problems left for separate review. Added
+           regression test.
 2026-12-07 Fixed AHMC (.mcmcahmc): same leapfrog drift correction as HMC
            (epsilon * M^-1 p instead of (epsilon' M^-1) elementwise-times
            p); with non-diagonal mass and adaptation disabled the

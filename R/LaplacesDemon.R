@@ -6646,7 +6646,11 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           theta <- theta / sqrt(sum(theta*theta))
           lambda <- runif(1)
           ### Random-Scan Componentwise Estimation (Within-Model)
-          for (j in sample(which(cur.parm == 1))) {
+          ### sample() on a length-1 index k > 1 draws from 1:k; use a
+          ### safe permutation instead
+          incl <- which(cur.parm == 1)
+          if(length(incl) > 1) incl <- sample(incl)
+          for (j in incl) {
                ### Propose new parameter values
                temp.post <- Mo0[["parm"]]
                temp.post[which(temp.post == 0)] <- nonzero.post[which(temp.post == 0)]
