@@ -1,3 +1,7 @@
+2026-12-07 Fixed Gibbs (.mcmcgibbs): the full-conditional branch now guards
+           non-finite LP/Dev/Monitor like the MWG branch (a numerically bad
+           FC draw previously propagated a non-finite state into
+           thinned/Dev/Mon). Added regression test.
 2026-12-07 Fixed ADMG (.mcmcadmg): the adaptive-scale exponent is no longer
            multiplied by the eigenvalue (exp(2*s$d*(rate-0.3)) reached
            e^94 for variance-235 targets, making proposals astronomical

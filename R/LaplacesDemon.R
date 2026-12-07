@@ -3932,6 +3932,15 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          paste("c(",paste(prop, collapse=","),")",sep=""),
                          "\n", file=LogFile, append=TRUE)}
                Mo1 <- Mo0}
+          else if(any(!is.finite(c(Mo1[["LP"]], Mo1[["Dev"]],
+               Mo1[["Monitor"]])))) {
+               if(Debug[["DB.Model"]] == TRUE) {
+                    cat("\nWARNING: Gibbs proposal resulted in non-finite",
+                         "value(s).\n", file=LogFile, append=TRUE)
+                    cat("  Iteration:", iter, "Proposal:\n",
+                         paste("c(",paste(prop, collapse=","),")",sep=""),
+                         "\n", file=LogFile, append=TRUE)}
+               Mo1 <- Mo0}
           Mo0 <- Mo1
           ### Metropolis-within-Gibbs
           if(MWGlen > 0) {
