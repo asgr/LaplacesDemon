@@ -1,3 +1,12 @@
+2026-12-07 Fixed AFSS (.mcmcafss): a failed or non-finite proposal in the
+           shrinkage loop now shrinks the bracket instead of being replaced
+           by the current state and counted as a slice acceptance; stepping
+           out stops on a failed evaluation instead of retracting the
+           endpoint inward (lower + w / upper - w could cross zero and
+           exclude the current point from the bracket, invalidating
+           shrinkage). On U(-2,2)^2 with error-signaled support, variance
+           was 0.85 vs the correct 1.33, now 1.33. Both branches fixed.
+           Added regression test.
 2026-12-07 Fixed griddy-Gibbs helpers (.mcmcggcp, .mcmcggdp, .mcmcggcpp,
            .mcmcggdpp, AGGCP/AGGCPP in .mcmcagg): a failed grid evaluation
            now contributes -Inf instead of the current state's LP (which

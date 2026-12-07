@@ -1827,7 +1827,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                         Data[["parm.names"]][j],
                                         "in step", count+1, ".\n",
                                         file=LogFile, append=TRUE)
-                              lower <- lower + w[j]
+                              ### Stop expanding; retracting inward can push
+                              ### the endpoint past 0 and exclude the current
+                              ### point from the bracket
                               break}
                          else if(!is.finite(Mo1[["LP"]])) {
                               if(Debug[["DB.Model"]] == TRUE)
@@ -1836,7 +1838,6 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                         "resulted in a non-finite LP",
                                         "in step", count+1, ".\n",
                                         file=LogFile, append=TRUE)
-                              lower <- lower + w[j]
                               break}
                          nExpands[j] <- nExpands[j] + 1
                          if(Mo1[["LP"]] <= y.slice) break
@@ -1855,7 +1856,6 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                         Data[["parm.names"]][j],
                                         "in step", count+1, ".\n",
                                         file=LogFile, append=TRUE)
-                              upper <- upper - w[j]
                               break}
                          else if(!is.finite(Mo1[["LP"]])) {
                               if(Debug[["DB.Model"]] == TRUE)
@@ -1864,7 +1864,6 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                         "resulted in a non-finite LP",
                                         "in step", count+1, ".\n",
                                         file=LogFile, append=TRUE)
-                              upper <- upper - w[j]
                               break}
                          nExpands[j] <- nExpands[j] + 1
                          if(Mo1[["LP"]] <= y.slice) break
@@ -1885,7 +1884,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                         "failed for",
                                         Data[["parm.names"]][j], "\n",
                                         file=LogFile, append=TRUE)
-                              Mo1 <- Mo0
+                              ### Failed proposal is outside the slice:
+                              ### shrink toward the current point, do not
+                              ### accept the current state as a draw
+                              Mo1 <- list(LP = -Inf)
                               }
                          else if(any(!is.finite(c(Mo1[["LP"]], Mo1[["Dev"]],
                               Mo1[["Monitor"]])))) {
@@ -1894,9 +1896,11 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                         Data[["parm.names"]][j],
                                         "resulted in non-finite value(s).\n",
                                         file=LogFile, append=TRUE)
-                              Mo1 <- Mo0}
+                              Mo1 <- list(LP = -Inf)}
                          if(Mo1[["LP"]] >= y.slice) break
-                         else if(abs(prop) < 1e-100) break
+                         else if(abs(prop) < 1e-100) {
+                              Mo1 <- Mo0
+                              break}
                          nShrinks[j] <- nShrinks[j] + 1
                          if(prop < 0) lower <- prop
                          else upper <- prop
@@ -2017,7 +2021,8 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                         Data[["parm.names"]][j],
                                         "in step", count+1, ".\n",
                                         file=LogFile, append=TRUE)
-                                   lower <- lower + w[j]
+                                   ### Stop expanding; inward retraction can
+                                   ### exclude the current point
                                    break}
                               else if(!is.finite(Mo1[["LP"]])) {
                                    if(Debug[["DB.Model"]] == TRUE)
@@ -2026,7 +2031,6 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                         "resulted in a non-finite LP",
                                         "in step", count+1, ".\n",
                                         file=LogFile, append=TRUE)
-                                   lower <- lower + w[j]
                                    break}
                               nExpands[j] <- nExpands[j] + 1
                               if(Mo1[["LP"]] <= y.slice) break
@@ -2047,7 +2051,6 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                         Data[["parm.names"]][j],
                                         "in step", count+1, ".\n",
                                         file=LogFile, append=TRUE)
-                                   upper <- upper - w[j]
                                    break}
                               else if(!is.finite(Mo1[["LP"]])) {
                                    if(Debug[["DB.Model"]] == TRUE)
@@ -2056,7 +2059,6 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                         "resulted in a non-finite LP",
                                         "in step", count+1, ".\n",
                                         file=LogFile, append=TRUE)
-                                   upper <- upper - w[j]
                                    break}
                               nExpands[j] <- nExpands[j] + 1
                               if(Mo1[["LP"]] <= y.slice) break
@@ -2079,7 +2081,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                              "failed for",
                                              Data[["parm.names"]][j], "\n",
                                              file=LogFile, append=TRUE)
-                                   Mo1 <- Mo0
+                                   ### Failed proposal is outside the slice:
+                                   ### shrink, do not accept
+                                   Mo1 <- list(LP = -Inf)
                                    }
                               else if(any(!is.finite(c(Mo1[["LP"]], Mo1[["Dev"]],
                                    Mo1[["Monitor"]])))) {
@@ -2088,9 +2092,11 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                              Data[["parm.names"]][j],
                                              "resulted in non-finite value(s).\n",
                                              file=LogFile, append=TRUE)
-                                   Mo1 <- Mo0}
+                                   Mo1 <- list(LP = -Inf)}
                               if(Mo1[["LP"]] >= y.slice) break
-                              else if(abs(u) < 1e-100) break
+                              else if(abs(u) < 1e-100) {
+                                   Mo1 <- Mo0
+                                   break}
                               nShrinks[j] <- nShrinks[j] + 1
                               if(u < 0) lower <- u
                               else upper <- u
