@@ -3756,7 +3756,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                               cat("  Iteration:", iter, "Proposal:\n",
                                    paste("c(",paste(prop, collapse=","),")",
                                    sep=""), "\n", file=LogFile, append=TRUE)}
-                         Mo1 <- Mo0
+                         ### Failed proposal is outside the slice: shrink
+                         ### the bracket, do not accept the current state
+                         Mo1 <- list(LP = -Inf)
                          }
                     else if(any(!is.finite(c(Mo1[["LP"]], Mo1[["Dev"]],
                          Mo1[["Monitor"]])))) {
@@ -3767,10 +3769,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                               cat("  Iteration:", iter, "Proposal:\n",
                                    paste("c(",paste(prop, collapse=","),")",
                                    sep=""), "\n", file=LogFile, append=TRUE)}
-                         Mo1 <- Mo0}
+                         Mo1 <- list(LP = -Inf)}
                     ### Accept/Reject
                     log.alpha <- Mo1[["LP"]] - Mo0[["LP"]]
-                    if(!is.finite(log.alpha)) log.alpha <- 0
+                    if(!is.finite(log.alpha)) log.alpha <- -Inf
                     if(log.u < log.alpha) {
                          Mo0 <- Mo1
                          shrink <- FALSE
@@ -3778,7 +3780,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     else {
                          if(theta < 0) theta.min <- theta
                          else theta.max <- theta
-                         theta <- runif(1, theta.min, theta.max)}}
+                         ### Bracket collapsed: keep the current point
+                         if(abs(theta.max - theta.min) < 1e-100) {
+                              shrink <- FALSE}
+                         else theta <- runif(1, theta.min, theta.max)}}
                ### Save Thinned Samples
                if(iter %% Thinning == 0) {
                     t.iter <- floor(iter / Thinning) + 1
@@ -3840,7 +3845,8 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                         paste("c(",paste(prop[Block[[b]]],
                                         collapse=","),")",sep=""), "\n",
                                         file=LogFile, append=TRUE)}
-                              Mo1 <- Mo0
+                              ### Failed proposal is outside the slice: shrink
+                              Mo1 <- list(LP = -Inf)
                               }
                          else if(any(!is.finite(c(Mo1[["LP"]], Mo1[["Dev"]],
                               Mo1[["Monitor"]])))) {
@@ -3852,10 +3858,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                         paste("c(",paste(prop[Block[[b]]],
                                         collapse=","),")",sep=""), "\n",
                                         file=LogFile, append=TRUE)}
-                              Mo1 <- Mo0}
+                              Mo1 <- list(LP = -Inf)}
                          ### Accept/Reject
                          log.alpha <- Mo1[["LP"]] - Mo0[["LP"]]
-                         if(!is.finite(log.alpha)) log.alpha <- 0
+                         if(!is.finite(log.alpha)) log.alpha <- -Inf
                          if(log.u < log.alpha) {
                               Mo0 <- Mo1
                               shrink <- FALSE
@@ -3863,7 +3869,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          else {
                               if(theta < 0) theta.min <- theta
                               else theta.max <- theta
-                              theta <- runif(1, theta.min, theta.max)}}
+                              ### Bracket collapsed: keep the current point
+                              if(abs(theta.max - theta.min) < 1e-100) {
+                                   shrink <- FALSE}
+                              else theta <- runif(1, theta.min, theta.max)}}
                     }
                ### Save Thinned Samples
                if(iter %% Thinning == 0) {

@@ -1,3 +1,10 @@
+2026-12-07 Fixed ESS (.mcmcess): a failed or non-finite proposal now shrinks
+           the ellipse bracket instead of being replaced by the current
+           state and counted as acceptance (log.alpha coerced to 0); a
+           collapsed bracket keeps the current point instead of looping;
+           non-finite acceptance rejects. Both branches fixed. Note ESS
+           follows the likelihood-only convention (VarCov is the prior
+           covariance). Added regression tests.
 2026-12-07 Fixed AFSS (.mcmcafss): a failed or non-finite proposal in the
            shrinkage loop now shrinks the bracket instead of being replaced
            by the current state and counted as a slice acceptance; stepping
