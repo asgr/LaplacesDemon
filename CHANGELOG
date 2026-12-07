@@ -1,3 +1,10 @@
+2026-12-07 Fixed USAMWG (.mcmcusamwg): Begin=1 no longer drops the first
+           dynamic row (1:(Begin-1) evaluates to c(1,0)); the current state
+           is re-evaluated at each iteration's static parameters so the
+           acceptance ratio and saved Dev/Mon correspond to the saved
+           parameter row (previously stale on rejection); adaptation
+           shrinks tuning when all rates are below target (empty-index
+           no-op, as in SAMWG). Added regression test.
 2026-12-07 Fixed SAMWG (.mcmcsamwg): adaptation now shrinks tuning when all
            acceptance rates are below the 0.44 target; previously
            log.tuning[-tuning.num] with an empty tuning.num was a no-op,

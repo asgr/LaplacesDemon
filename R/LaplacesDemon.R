@@ -8548,7 +8548,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
      for (k in 1:ncol(Dyn)) {for (t in 1:nrow(Dyn)) {
           Dyn[t,k] <- which(parm.names == Dyn[t,k])}}
      Dyn <- matrix(as.numeric(Dyn), nrow(Dyn), ncol(Dyn))
-     Dyn <- matrix(Dyn[-c(1:(Begin-1)),], nrow(Dyn)-Begin+1, ncol(Dyn))
+     ### 1:(Begin-1) is c(1,0) when Begin=1, which would drop row 1
+     if(Begin > 1)
+          Dyn <- matrix(Dyn[-c(1:(Begin-1)),], nrow(Dyn)-Begin+1, ncol(Dyn))
      n.samples <- nrow(Fit$Posterior1)
      mults <- Iterations / n.samples
      samps <- rep(1:n.samples, each=mults)
@@ -8569,6 +8571,17 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     file=LogFile, append=TRUE)
           ### Store Current Posterior
           if(iter > 1) post[iter,as.vector(Dyn)] <- post[iter-1,as.vector(Dyn)]
+          ### Re-evaluate at the current static parameters so the acceptance
+          ### ratio and saved Dev/Mon refer to the same state as post[iter,]
+          Mo0 <- try(Model(post[iter,], Data), silent=!Debug[["DB.Model"]])
+          if(inherits(Mo0, "try-error") ||
+               any(!is.finite(c(Mo0[["LP"]], Mo0[["Dev"]],
+               Mo0[["Monitor"]])))) {
+               if(iter > 1) {
+                    post[iter,as.vector(Dyn)] <- post[iter-1,as.vector(Dyn)]
+                    Mo0 <- Model(post[iter,], Data)}
+               else stop("The model failed at the initial values.",
+                    file=LogFile, append=TRUE)}
           ### Select Order of Parameters
           if(ncol(Dyn) == 1) dynsample <- sample(Dyn)
           else dynsample <- as.vector(apply(Dyn, 1, sample))
@@ -8617,7 +8630,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                log.tuning <- log(tuning)
                tuning.num <- which(Acceptance.Rate > 0.44)
                log.tuning[tuning.num] <- log.tuning[tuning.num] + size
-               log.tuning[-tuning.num] <- log.tuning[-tuning.num] - size
+               ### -integer(0) is empty: shrink via the complement explicitly
+               tuning.num <- which(Acceptance.Rate <= 0.44)
+               log.tuning[tuning.num] <- log.tuning[tuning.num] - size
                tuning <- exp(log.tuning)
                a.iter <- floor(iter / Periodicity)
                DiagCovar[a.iter,] <- tuning}
