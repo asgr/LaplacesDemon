@@ -7375,6 +7375,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                else if(Type[[b]] == "Nominal") {
                     for (j in sample(Block[[b]])) {
                          y.slice <- Mo0[["LP"]] - rexp(1)
+                         prop <- Mo0[["parm"]]
                          LP.grid <- theta <- Bounds[[b]][1]:Bounds[[b]][2]
                          for (i in 1:length(LP.grid)) {
                               prop[j] <- theta[i]

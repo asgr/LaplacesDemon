@@ -1,3 +1,9 @@
+2026-12-07 Fixed Slice (.mcmcslice): the Nominal branch now initializes
+           prop from the current state at the start of each component
+           update. Previously prop was undefined when Nominal was the
+           first branch to run (e.g. all-Nominal Type), erroring with
+           "object 'prop' not found"; it only worked by accident when a
+           Continuous/Ordinal block had run earlier in the same call.
 2026-12-07 Version 16.1.9: sampler audit release. All fixes below were
            verified numerically against analytic targets and carry
            regression or verification tests (97 tests).
