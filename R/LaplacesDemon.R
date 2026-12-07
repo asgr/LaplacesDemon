@@ -1703,8 +1703,11 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     file=LogFile, append=TRUE)
           ### Random-Scan Componentwise Estimation
           if(iter > 10) AccRate <- Acceptance / {iter - 1}
+          ### The adaptation exponent must not be scaled by the eigenvalue
+          ### (variance units): exp(2*s$d*(rate - 0.3)) explodes or collapses
+          ### for large s$d. Use a modest constant step instead.
           if(problem == FALSE) lambda <- U*rnorm(LIV, 0,
-               sqrt(0.01 + s$d*exp(2*s$d*(AccRate - 0.3))))
+               sqrt(0.01 + s$d*exp(2*(AccRate - 0.3))))
           else lambda <- rnorm(LIV, 0, sqrt(diag(VarCov)))
           for (j in sample.int(LIV)) {
                ### Propose new parameter values
@@ -1827,7 +1830,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                         Data[["parm.names"]][j],
                                         "in step", count+1, ".\n",
                                         file=LogFile, append=TRUE)
-                              lower <- lower + w[j]
+                              ### Stop expanding; retracting inward can push
+                              ### the endpoint past 0 and exclude the current
+                              ### point from the bracket
                               break}
                          else if(!is.finite(Mo1[["LP"]])) {
                               if(Debug[["DB.Model"]] == TRUE)
@@ -1836,7 +1841,6 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                         "resulted in a non-finite LP",
                                         "in step", count+1, ".\n",
                                         file=LogFile, append=TRUE)
-                              lower <- lower + w[j]
                               break}
                          nExpands[j] <- nExpands[j] + 1
                          if(Mo1[["LP"]] <= y.slice) break
@@ -1855,7 +1859,6 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                         Data[["parm.names"]][j],
                                         "in step", count+1, ".\n",
                                         file=LogFile, append=TRUE)
-                              upper <- upper - w[j]
                               break}
                          else if(!is.finite(Mo1[["LP"]])) {
                               if(Debug[["DB.Model"]] == TRUE)
@@ -1864,7 +1867,6 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                         "resulted in a non-finite LP",
                                         "in step", count+1, ".\n",
                                         file=LogFile, append=TRUE)
-                              upper <- upper - w[j]
                               break}
                          nExpands[j] <- nExpands[j] + 1
                          if(Mo1[["LP"]] <= y.slice) break
@@ -1885,7 +1887,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                         "failed for",
                                         Data[["parm.names"]][j], "\n",
                                         file=LogFile, append=TRUE)
-                              Mo1 <- Mo0
+                              ### Failed proposal is outside the slice:
+                              ### shrink toward the current point, do not
+                              ### accept the current state as a draw
+                              Mo1 <- list(LP = -Inf)
                               }
                          else if(any(!is.finite(c(Mo1[["LP"]], Mo1[["Dev"]],
                               Mo1[["Monitor"]])))) {
@@ -1894,9 +1899,11 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                         Data[["parm.names"]][j],
                                         "resulted in non-finite value(s).\n",
                                         file=LogFile, append=TRUE)
-                              Mo1 <- Mo0}
+                              Mo1 <- list(LP = -Inf)}
                          if(Mo1[["LP"]] >= y.slice) break
-                         else if(abs(prop) < 1e-100) break
+                         else if(abs(prop) < 1e-100) {
+                              Mo1 <- Mo0
+                              break}
                          nShrinks[j] <- nShrinks[j] + 1
                          if(prop < 0) lower <- prop
                          else upper <- prop
@@ -2017,7 +2024,8 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                         Data[["parm.names"]][j],
                                         "in step", count+1, ".\n",
                                         file=LogFile, append=TRUE)
-                                   lower <- lower + w[j]
+                                   ### Stop expanding; inward retraction can
+                                   ### exclude the current point
                                    break}
                               else if(!is.finite(Mo1[["LP"]])) {
                                    if(Debug[["DB.Model"]] == TRUE)
@@ -2026,7 +2034,6 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                         "resulted in a non-finite LP",
                                         "in step", count+1, ".\n",
                                         file=LogFile, append=TRUE)
-                                   lower <- lower + w[j]
                                    break}
                               nExpands[j] <- nExpands[j] + 1
                               if(Mo1[["LP"]] <= y.slice) break
@@ -2047,7 +2054,6 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                         Data[["parm.names"]][j],
                                         "in step", count+1, ".\n",
                                         file=LogFile, append=TRUE)
-                                   upper <- upper - w[j]
                                    break}
                               else if(!is.finite(Mo1[["LP"]])) {
                                    if(Debug[["DB.Model"]] == TRUE)
@@ -2056,7 +2062,6 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                         "resulted in a non-finite LP",
                                         "in step", count+1, ".\n",
                                         file=LogFile, append=TRUE)
-                                   upper <- upper - w[j]
                                    break}
                               nExpands[j] <- nExpands[j] + 1
                               if(Mo1[["LP"]] <= y.slice) break
@@ -2079,7 +2084,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                              "failed for",
                                              Data[["parm.names"]][j], "\n",
                                              file=LogFile, append=TRUE)
-                                   Mo1 <- Mo0
+                                   ### Failed proposal is outside the slice:
+                                   ### shrink, do not accept
+                                   Mo1 <- list(LP = -Inf)
                                    }
                               else if(any(!is.finite(c(Mo1[["LP"]], Mo1[["Dev"]],
                                    Mo1[["Monitor"]])))) {
@@ -2088,9 +2095,11 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                              Data[["parm.names"]][j],
                                              "resulted in non-finite value(s).\n",
                                              file=LogFile, append=TRUE)
-                                   Mo1 <- Mo0}
+                                   Mo1 <- list(LP = -Inf)}
                               if(Mo1[["LP"]] >= y.slice) break
-                              else if(abs(u) < 1e-100) break
+                              else if(abs(u) < 1e-100) {
+                                   Mo1 <- Mo0
+                                   break}
                               nShrinks[j] <- nShrinks[j] + 1
                               if(u < 0) lower <- u
                               else upper <- u
@@ -2174,9 +2183,12 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                               Data[["parm.names"]][j], "at",
                               round(prop[j],5), "failed.\n", file=LogFile,
                               append=TRUE)
-                    Mo1 <- Mo0}
-               LP.grid[g] <- Mo1[["LP"]]
-               theta[g] <- Mo1[["parm"]][j]}
+                    ### A failed grid point has zero density, not the
+                    ### current state's LP (which could be the maximum)
+                    LP.grid[g] <- -Inf}
+               else {
+                    LP.grid[g] <- Mo1[["LP"]]
+                    theta[g] <- Mo1[["parm"]][j]}}
           if(all(!is.finite(LP.grid))) LP.grid <- rep(0, G)
           LP.grid[which(!is.finite(LP.grid))] <- min(LP.grid[which(is.finite(LP.grid))])
           LP.grid <- exp(LP.grid - logadd(LP.grid))
@@ -2217,13 +2229,18 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           LIV <- length(Mo0[["parm"]])
           prop <- matrix(Mo0[["parm"]], G, LIV, byrow=TRUE)
           prop[, j] <- prop[, j] + x
-          Mo1 <- parLapply(cl, 1:G,
-               function(x) Model(prop[x,], Data))
-          LP.grid <- as.vector(unlist(lapply(Mo1,
-               function(x) x[["LP"]])))
-          prop <- matrix(as.vector(unlist(lapply(Mo1,
-               function(x) x[["parm"]]))), G, LIV, byrow=TRUE)
+          Mo1 <- parLapply(cl, lapply(1:G, function(g) prop[g,]),
+               function(row, Model, Data) try(Model(row, Data), silent=TRUE),
+               Model, Data)
+          failed <- vapply(Mo1, function(x) inherits(x, "try-error"),
+               logical(1))
+          LP.grid <- vapply(Mo1, function(x)
+               if(inherits(x, "try-error")) -Inf else x[["LP"]], numeric(1))
           theta <- prop[, j]
+          ok <- which(!failed)
+          if(length(ok) > 0)
+               theta[ok] <- vapply(Mo1[ok], function(x) x[["parm"]][j],
+                    numeric(1))
           if(all(!is.finite(LP.grid))) LP.grid <- rep(0, G)
           LP.grid[which(!is.finite(LP.grid))] <- min(LP.grid[which(is.finite(LP.grid))])
           LP.grid <- exp(LP.grid - logadd(LP.grid))
@@ -2360,7 +2377,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           momentum1 <- momentum0 + (epsilon / 2) * gr0
           Mo0.1 <- Mo0
           for (l in 1:L) {
-               prop <- prop + as.vector(epsilon %*% invm) * momentum1
+               prop <- prop + epsilon * as.vector(invm %*% momentum1)
                Mo1 <- try(Model(prop, Data), silent=!Debug[["DB.Model"]])
                if(inherits(Mo1, "try-error")) {
                     if(Debug[["DB.Model"]] == TRUE) {
@@ -2487,7 +2504,8 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     Mon[t.iter,] <- Mo0[[1]][["Monitor"]]}
                for (i in 1:Nc) {
                     ### Propose new parameter values with stretch move
-                    z <- 1 / sqrt(runif(1, 1 / beta, beta))
+                    ### g(z) proportional to 1/sqrt(z) on [1/beta, beta]
+                    z <- ((beta - 1)*runif(1) + 1)^2 / beta
                     s <- sample(c(1:Nc)[-i], 1)
                     prop <- Mo0[[s]][["parm"]] +
                          z*(Mo0[[i]][["parm"]] - Mo0[[s]][["parm"]])
@@ -2523,7 +2541,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     log.u <- log(runif(1))
                     log.alpha <- (LIV-1)*log(z) + Mo1[["LP"]] -
                          Mo0[[i]][["LP"]]
-                    if(!is.finite(log.alpha)) log.alpha <- 0
+                    if(!is.finite(log.alpha)) log.alpha <- -Inf
                     else if(log.u < log.alpha) {
                          Mo0[[i]] <- Mo1
                          if(i == 1) {
@@ -2553,14 +2571,17 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           cat("\n##################################################\n",
                file=LogFile, append=TRUE)
           on.exit(stopCluster(cl))
-          varlist <- unique(c(ls(), ls(envir=.GlobalEnv),
-          ls(envir=parent.env(environment()))))
+          ### Only local objects are needed: Model and Data are passed
+          ### to the workers as arguments, and exporting the namespace
+          ### imports environment is both unnecessary and very slow.
+          varlist <- unique(c(ls(), ls(envir=.GlobalEnv)))
           clusterExport(cl, varlist=varlist, envir=environment())
           clusterSetRNGStream(cl)
           wd <- getwd()
           clusterExport(cl, varlist=c("Packages", "Dyn.libs", "wd"),
                envir=environment())
-          model.wrapper <- function(x, ...)
+          model.wrapper <- function(row, Model, Data, Packages,
+               Dyn.libs, wd)
                {
                if(!is.null(Packages)) {
                     sapply(Packages,
@@ -2571,9 +2592,14 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          function(x) dyn.load(paste(wd, x, sep = "/")))
                     on.exit(sapply(Dyn.libs,
                          function(x) dyn.unload(paste(wd, x, sep = "/"))))}
-               Model(prop[x,], Data)
+               Model(row, Data)
                }
+          ### Avoid capturing the evaluation frame (which holds the cluster
+          ### object) in the closure: serializing it per task is circular
+          ### and prohibitively slow.
+          environment(model.wrapper) <- .GlobalEnv
           prop <- Z
+          z.vec <- numeric(Nc)
           batch1 <- 1:(Nc/2)
           batch2 <- batch1 + (Nc/2)
           for (iter in 1:Iterations) {
@@ -2587,44 +2613,60 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     thinned[t.iter,] <- Mo0[[1]][["parm"]]
                     Dev[t.iter] <- Mo0[[1]][["Dev"]]
                     Mon[t.iter,] <- Mo0[[1]][["Monitor"]]}
-               for (i in 1:Nc) {
-                    ### Propose new parameter values with stretch move
-                    z <- 1 / sqrt(runif(1, 1 / beta, beta))
-                    if(i <= (Nc/2)) s <- sample(batch2, 1)
-                    else s <- sample(batch1, 1)
-                    prop[i,] <- Mo0[[s]][["parm"]] +
-                         z*(Mo0[[i]][["parm"]] - Mo0[[s]][["parm"]])
-                    if(i == 1 & iter %% Status == 0) 
-                         cat(",   Proposal: Multivariate\n", file=LogFile,
-                              append=TRUE)}
-               ### Log-Posterior of the proposed state
-               Mo1 <- clusterApply(cl, 1:Nc, model.wrapper,
-                    Model, Data, prop)
-               for (i in 1:Nc) {
-                    if(any(!is.finite(c(Mo1[[i]][["LP"]],
-                         Mo1[[i]][["Dev"]], Mo1[[i]][["Monitor"]])))) {
-                         if(Debug[["DB.Model"]] == TRUE) {
-                              cat("\nWARNING: Proposal in walker", i,
-                                   "resulted in non-finite value(s).\n",
-                                   file=LogFile, append=TRUE)
-                              cat("  Iteration:", iter, "Proposal:\n",
-                                   paste("c(",paste(prop[i,],
-                                   collapse=","),")",sep=""), "\n",
+               ### Update each half-ensemble conditional on the other half
+               for (batch in list(batch1, batch2)) {
+                    for (i in batch) {
+                         ### g(z) proportional to 1/sqrt(z) on [1/beta, beta]
+                         z.vec[i] <- ((beta - 1)*runif(1) + 1)^2 / beta
+                         if(i <= (Nc/2)) s <- sample(batch2, 1)
+                         else s <- sample(batch1, 1)
+                         prop[i,] <- Mo0[[s]][["parm"]] +
+                              z.vec[i]*(Mo0[[i]][["parm"]] -
+                              Mo0[[s]][["parm"]])
+                         if(i == 1 & iter %% Status == 0) 
+                              cat(",   Proposal: Multivariate\n",
                                    file=LogFile, append=TRUE)}
-                         Mo1[[i]] <- Mo0[[i]]}
-                    ### Accept/Reject
-                    log.u <- log(runif(1))
-                    log.alpha <- (LIV-1)*log(z) + Mo1[[i]][["LP"]] -
-                         Mo0[[i]][["LP"]]
-                    if(!is.finite(log.alpha)) log.alpha <- 0
-                    else if(log.u < log.alpha) {
-                         Mo0[[i]] <- Mo1[[i]]
-                         if(i == 1) {
-                              Acceptance <- Acceptance + 1
-                              if(iter %% Thinning == 0) {
-                                   thinned[t.iter,] <- Mo1[[i]][["parm"]]
-                                   Dev[t.iter] <- Mo1[[i]][["Dev"]]
-                                   Mon[t.iter,] <- Mo1[[i]][["Monitor"]]}
+                    ### Log-Posterior of the proposed states
+                    Mo1 <- clusterApply(cl, lapply(batch,
+                         function(i) prop[i,]), model.wrapper, Model,
+                         Data, Packages, Dyn.libs, wd)
+                    for (k in seq_along(batch)) {
+                         i <- batch[k]
+                         if(inherits(Mo1[[k]], "try-error")) {
+                              if(Debug[["DB.Model"]] == TRUE) {
+                                   cat("\nWARNING: Proposal failed in",
+                                        "walker", i, ".\n", file=LogFile,
+                                        append=TRUE)
+                                   cat("  Iteration:", iter, "Proposal:\n",
+                                        paste("c(",paste(prop[i,],
+                                        collapse=","),")",sep=""), "\n",
+                                        file=LogFile, append=TRUE)}
+                              Mo1[[k]] <- Mo0[[i]]}
+                         else if(any(!is.finite(c(Mo1[[k]][["LP"]],
+                              Mo1[[k]][["Dev"]], Mo1[[k]][["Monitor"]])))) {
+                              if(Debug[["DB.Model"]] == TRUE) {
+                                   cat("\nWARNING: Proposal in walker", i,
+                                        "resulted in non-finite value(s).\n",
+                                        file=LogFile, append=TRUE)
+                                   cat("  Iteration:", iter, "Proposal:\n",
+                                        paste("c(",paste(prop[i,],
+                                        collapse=","),")",sep=""), "\n",
+                                        file=LogFile, append=TRUE)}
+                              Mo1[[k]] <- Mo0[[i]]}
+                         ### Accept/Reject
+                         log.u <- log(runif(1))
+                         log.alpha <- (LIV-1)*log(z.vec[i]) +
+                              Mo1[[k]][["LP"]] - Mo0[[i]][["LP"]]
+                         if(!is.finite(log.alpha)) log.alpha <- -Inf
+                         else if(log.u < log.alpha) {
+                              Mo0[[i]] <- Mo1[[k]]
+                              if(i == 1) {
+                                   Acceptance <- Acceptance + 1
+                                   if(iter %% Thinning == 0) {
+                                        thinned[t.iter,] <- Mo1[[k]][["parm"]]
+                                        Dev[t.iter] <- Mo1[[k]][["Dev"]]
+                                        Mon[t.iter,] <- Mo1[[k]][["Monitor"]]}
+                                   }
                               }
                          }
                     }
@@ -2707,7 +2749,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           ### Accept/Reject
           log.u <- log(runif(1))
           log.alpha <- Mo1[["LP"]] - Mo0[["LP"]]
-          if(!is.finite(log.alpha)) log.alpha <- 0
+          if(!is.finite(log.alpha)) log.alpha <- -Inf
           else if(log.u < log.alpha) {
                Mo0 <- Mo1
                post[iter,] <- Mo1[["parm"]]
@@ -2801,7 +2843,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                ### Accept/Reject
                log.u <- log(runif(1))
                log.alpha <- Mo1[["LP"]] - Mo0[["LP"]]
-               if(!is.finite(log.alpha)) log.alpha <- 0
+               if(!is.finite(log.alpha)) log.alpha <- -Inf
                if(log.u < log.alpha) {
                     Mo0 <- Mo1
                     Acceptance <- Acceptance + 1}}
@@ -2913,7 +2955,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     ### Accept/Reject
                     log.u <- log(runif(1))
                     log.alpha <- Mo1[["LP"]] - Mo0[["LP"]]
-                    if(!is.finite(log.alpha)) log.alpha <- 0
+                    if(!is.finite(log.alpha)) log.alpha <- -Inf
                     if(log.u < log.alpha) {
                          Mo0 <- Mo1
                          Acceptance <- Acceptance +
@@ -3304,7 +3346,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     ### Parallel Direction Move
                     prop <- Mo0[[i]][["parm"]] +
                          gamma*(Z[r[1],,s[1]] - Z[r[2],,s[2]]) +
-                         runif(LIV, -0.001, 0.001)^LIV
+                         runif(LIV, -0.001, 0.001)
                          }
                else {
                     ### Snooker Move
@@ -3342,7 +3384,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     ### Accept/Reject
                     log.u <- log(runif(1))
                     log.alpha <- Mo1[["LP"]] - Mo0[[i]][["LP"]]
-                    if(!is.finite(log.alpha)) log.alpha <- 0
+                    if(!is.finite(log.alpha)) log.alpha <- -Inf
                     if(log.u < log.alpha) {
                          Mo0[[i]] <- Mo1
                          Z[t.iter,,i] <- Mo1[["parm"]]
@@ -3459,7 +3501,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           ### Accept/Reject
           log.u <- log(runif(1))
           log.alpha <- Mo1[["LP"]] - Mo0[["LP"]]
-          if(!is.finite(log.alpha)) log.alpha <- 0
+          if(!is.finite(log.alpha)) log.alpha <- -Inf
           if(log.u < log.alpha) {
                Mo0 <- Mo1
                post[iter,] <- Mo1[["parm"]]
@@ -3604,7 +3646,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           ### Accept/Reject
           log.u <- log(runif(1))
           log.alpha <- Mo1[["LP"]] - Mo0[["LP"]]
-          if(!is.finite(log.alpha)) log.alpha <- 0
+          if(!is.finite(log.alpha)) log.alpha <- -Inf
           if(log.u < log.alpha) {
                Mo0 <- Mo1
                Acceptance <- Acceptance + 1}
@@ -3717,7 +3759,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                               cat("  Iteration:", iter, "Proposal:\n",
                                    paste("c(",paste(prop, collapse=","),")",
                                    sep=""), "\n", file=LogFile, append=TRUE)}
-                         Mo1 <- Mo0
+                         ### Failed proposal is outside the slice: shrink
+                         ### the bracket, do not accept the current state
+                         Mo1 <- list(LP = -Inf)
                          }
                     else if(any(!is.finite(c(Mo1[["LP"]], Mo1[["Dev"]],
                          Mo1[["Monitor"]])))) {
@@ -3728,10 +3772,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                               cat("  Iteration:", iter, "Proposal:\n",
                                    paste("c(",paste(prop, collapse=","),")",
                                    sep=""), "\n", file=LogFile, append=TRUE)}
-                         Mo1 <- Mo0}
+                         Mo1 <- list(LP = -Inf)}
                     ### Accept/Reject
                     log.alpha <- Mo1[["LP"]] - Mo0[["LP"]]
-                    if(!is.finite(log.alpha)) log.alpha <- 0
+                    if(!is.finite(log.alpha)) log.alpha <- -Inf
                     if(log.u < log.alpha) {
                          Mo0 <- Mo1
                          shrink <- FALSE
@@ -3739,7 +3783,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     else {
                          if(theta < 0) theta.min <- theta
                          else theta.max <- theta
-                         theta <- runif(1, theta.min, theta.max)}}
+                         ### Bracket collapsed: keep the current point
+                         if(abs(theta.max - theta.min) < 1e-100) {
+                              shrink <- FALSE}
+                         else theta <- runif(1, theta.min, theta.max)}}
                ### Save Thinned Samples
                if(iter %% Thinning == 0) {
                     t.iter <- floor(iter / Thinning) + 1
@@ -3801,7 +3848,8 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                         paste("c(",paste(prop[Block[[b]]],
                                         collapse=","),")",sep=""), "\n",
                                         file=LogFile, append=TRUE)}
-                              Mo1 <- Mo0
+                              ### Failed proposal is outside the slice: shrink
+                              Mo1 <- list(LP = -Inf)
                               }
                          else if(any(!is.finite(c(Mo1[["LP"]], Mo1[["Dev"]],
                               Mo1[["Monitor"]])))) {
@@ -3813,10 +3861,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                         paste("c(",paste(prop[Block[[b]]],
                                         collapse=","),")",sep=""), "\n",
                                         file=LogFile, append=TRUE)}
-                              Mo1 <- Mo0}
+                              Mo1 <- list(LP = -Inf)}
                          ### Accept/Reject
                          log.alpha <- Mo1[["LP"]] - Mo0[["LP"]]
-                         if(!is.finite(log.alpha)) log.alpha <- 0
+                         if(!is.finite(log.alpha)) log.alpha <- -Inf
                          if(log.u < log.alpha) {
                               Mo0 <- Mo1
                               shrink <- FALSE
@@ -3824,7 +3872,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          else {
                               if(theta < 0) theta.min <- theta
                               else theta.max <- theta
-                              theta <- runif(1, theta.min, theta.max)}}
+                              ### Bracket collapsed: keep the current point
+                              if(abs(theta.max - theta.min) < 1e-100) {
+                                   shrink <- FALSE}
+                              else theta <- runif(1, theta.min, theta.max)}}
                     }
                ### Save Thinned Samples
                if(iter %% Thinning == 0) {
@@ -3877,6 +3928,15 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                if(Debug[["DB.Model"]] == TRUE) {
                     cat("\nWARNING: Gibbs proposal failed.\n",
                          file=LogFile, append=TRUE)
+                    cat("  Iteration:", iter, "Proposal:\n",
+                         paste("c(",paste(prop, collapse=","),")",sep=""),
+                         "\n", file=LogFile, append=TRUE)}
+               Mo1 <- Mo0}
+          else if(any(!is.finite(c(Mo1[["LP"]], Mo1[["Dev"]],
+               Mo1[["Monitor"]])))) {
+               if(Debug[["DB.Model"]] == TRUE) {
+                    cat("\nWARNING: Gibbs proposal resulted in non-finite",
+                         "value(s).\n", file=LogFile, append=TRUE)
                     cat("  Iteration:", iter, "Proposal:\n",
                          paste("c(",paste(prop, collapse=","),")",sep=""),
                          "\n", file=LogFile, append=TRUE)}
@@ -4030,9 +4090,11 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          Data[["parm.names"]][j], "at",
                          round(prop[j],5), "failed.\n", file=LogFile,
                          append=TRUE)
-               Mo1 <- Mo0}
-          LP.grid[g] <- Mo1[["LP"]]
-          theta[g] <- Mo1[["parm"]][j]}
+               ### A failed grid point has zero density, not the current LP
+               LP.grid[g] <- -Inf}
+          else {
+               LP.grid[g] <- Mo1[["LP"]]
+               theta[g] <- Mo1[["parm"]][j]}}
      if(all(!is.finite(LP.grid))) LP.grid <- rep(0, G)
      LP.grid[which(!is.finite(LP.grid))] <- min(LP.grid[which(is.finite(LP.grid))])
      LP.grid <- exp(LP.grid - logadd(LP.grid))
@@ -4069,13 +4131,16 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
      LIV <- length(Mo0[["parm"]])
      prop <- matrix(Mo0[["parm"]], G, LIV, byrow=TRUE)
      prop[, j] <- prop[, j] + Grid[[j]]
-     Mo1 <- parLapply(cl, 1:G,
-          function(x) Model(prop[x,], Data))
-     LP.grid <- as.vector(unlist(lapply(Mo1,
-          function(x) x[["LP"]])))
-     prop <- matrix(as.vector(unlist(lapply(Mo1,
-          function(x) x[["parm"]]))), G, LIV, byrow=TRUE)
+     Mo1 <- parLapply(cl, lapply(1:G, function(g) prop[g,]),
+          function(row, Model, Data) try(Model(row, Data), silent=TRUE),
+          Model, Data)
+     failed <- vapply(Mo1, function(x) inherits(x, "try-error"), logical(1))
+     LP.grid <- vapply(Mo1, function(x)
+          if(inherits(x, "try-error")) -Inf else x[["LP"]], numeric(1))
      theta <- prop[, j]
+     ok <- which(!failed)
+     if(length(ok) > 0)
+          theta[ok] <- vapply(Mo1[ok], function(x) x[["parm"]][j], numeric(1))
      if(all(!is.finite(LP.grid))) LP.grid <- rep(0, G)
      LP.grid[which(!is.finite(LP.grid))] <- min(LP.grid[which(is.finite(LP.grid))])
      LP.grid <- exp(LP.grid - logadd(LP.grid))
@@ -4122,9 +4187,11 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          Data[["parm.names"]][j], "at",
                          round(prop[j],5), "failed.\n", file=LogFile,
                          append=TRUE)
-               Mo1 <- Mo0}
-          LP.grid[g] <- Mo1[["LP"]]
-          theta[g] <- Mo1[["parm"]][j]}
+               ### A failed grid point has zero density, not the current LP
+               LP.grid[g] <- -Inf}
+          else {
+               LP.grid[g] <- Mo1[["LP"]]
+               theta[g] <- Mo1[["parm"]][j]}}
      if(all(!is.finite(LP.grid))) LP.grid <- rep(0, G)
      LP.grid[which(!is.finite(LP.grid))] <- min(LP.grid[which(is.finite(LP.grid))])
      LP.grid <- exp(LP.grid - logadd(LP.grid))
@@ -4156,14 +4223,18 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
      LP.grid <- rep(0, G)
      LIV <- length(Mo0[["parm"]])
      prop <- matrix(Mo0[["parm"]], G, LIV, byrow=TRUE)
-     prop[, j] <- prop[, j] + Grid[[j]]
-     Mo1 <- parLapply(cl, 1:G,
-          function(x) Model(prop[x,], Data))
-     LP.grid <- as.vector(unlist(lapply(Mo1,
-          function(x) x[["LP"]])))
-     prop <- matrix(as.vector(unlist(lapply(Mo1,
-          function(x) x[["parm"]]))), G, LIV, byrow=TRUE)
-     theta <- prop[, j]
+     ### Discrete grid values are the candidates themselves, not offsets
+     prop[, j] <- Grid[[j]]
+     Mo1 <- parLapply(cl, lapply(1:G, function(g) prop[g,]),
+          function(row, Model, Data) try(Model(row, Data), silent=TRUE),
+          Model, Data)
+     failed <- vapply(Mo1, function(x) inherits(x, "try-error"), logical(1))
+     LP.grid <- vapply(Mo1, function(x)
+          if(inherits(x, "try-error")) -Inf else x[["LP"]], numeric(1))
+     theta <- Grid[[j]]
+     ok <- which(!failed)
+     if(length(ok) > 0)
+          theta[ok] <- vapply(Mo1[ok], function(x) x[["parm"]][j], numeric(1))
      prop <- Mo0[["parm"]]
      if(all(!is.finite(LP.grid))) LP.grid <- rep(0, G)
      LP.grid[which(!is.finite(LP.grid))] <- min(LP.grid[which(is.finite(LP.grid))])
@@ -4235,7 +4306,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     ### Accept/Reject
                     log.u <- log(runif(1))
                     log.alpha <- Mo1[["LP"]] - Mo0[["LP"]]
-                    if(!is.finite(log.alpha)) log.alpha <- 0
+                    if(!is.finite(log.alpha)) log.alpha <- -Inf
                     if(log.u < log.alpha) {
                          Mo0 <- Mo1
                          Acceptance <- Acceptance + 1}}
@@ -4302,7 +4373,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          ### Accept/Reject
                          log.u <- log(runif(1))
                          log.alpha <- Mo1[["LP"]] - Mo0[["LP"]]
-                         if(!is.finite(log.alpha)) log.alpha <- 0
+                         if(!is.finite(log.alpha)) log.alpha <- -Inf
                          if(log.u < log.alpha) {
                               Mo0 <- Mo1
                               Acceptance <- Acceptance +
@@ -4365,7 +4436,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     ### Accept/Reject
                     log.u <- log(runif(1))
                     log.alpha <- Mo1[["LP"]] - Mo0[["LP"]]
-                    if(!is.finite(log.alpha)) log.alpha <- 0
+                    if(!is.finite(log.alpha)) log.alpha <- -Inf
                     if(log.u < log.alpha) {
                          Mo0 <- Mo1
                          Acceptance <- Acceptance + 1
@@ -4448,7 +4519,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          ### Accept/Reject
                          log.u <- log(runif(1))
                          log.alpha <- Mo1[["LP"]] - Mo0[["LP"]]
-                         if(!is.finite(log.alpha)) log.alpha <- 0
+                         if(!is.finite(log.alpha)) log.alpha <- -Inf
                          if(log.u < log.alpha) {
                               Mo0 <- Mo1
                               Acceptance <- Acceptance +
@@ -4503,7 +4574,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           momentum1 <- momentum0 + (epsilon/2) * gr0
           Mo0.1 <- Mo0
           for (l in 1:L) {
-               prop <- prop + as.vector(epsilon %*% invm) * momentum1
+               prop <- prop + epsilon * as.vector(invm %*% momentum1)
                Mo1 <- try(Model(prop, Data), silent=!Debug[["DB.Model"]])
                if(inherits(Mo1, "try-error")) {
                     if(Debug[["DB.Model"]] == TRUE) {
@@ -4631,7 +4702,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           cat("\nFinding a reasonable initial value for epsilon...",
                file=LogFile, append=TRUE)
           epsilon <- 0.001
-          r0 <- runif(length(theta0))
+          r0 <- rnorm(length(theta0))
           ### Figure out which direction to move epsilon
           leap <- leapfrog(theta0, r0, grad0, epsilon, Model, Data, Mo0,
                Debug)
@@ -4683,7 +4754,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     file=LogFile, append=TRUE)
           ### Propose new parameter values
           prop <- Mo0[["parm"]]
-          momentum1 <- momentum0 <- runif(LIV)
+          momentum1 <- momentum0 <- rnorm(LIV)
           joint <- Mo0[["LP"]] - 0.5 * as.vector(momentum0 %*% momentum0)
           L <- max(1, round(lambda / epsilon))
           L <- min(L, Lmax)
@@ -4741,10 +4812,12 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                Mo0.1 <- Mo1
                prop <- Mo1[["parm"]]
                gr1 <- partial(Model, prop, Data)
-               momentum1 <- momentum1 + epsilon * gr1}
+               if(l < L) momentum1 <- momentum1 + epsilon * gr1}
+          momentum1 <- momentum1 + 0.5 * epsilon * gr1
           ### Accept/Reject
           alpha <- min(1,
-               exp(prop - 0.5 * as.vector(momentum1 %*% momentum1) - joint))
+               exp(Mo1[["LP"]] - 0.5 * as.vector(momentum1 %*% momentum1) -
+               joint))
           if(!is.finite(alpha)) alpha <- 0
           if(runif(1) < alpha) {
                Mo0 <- Mo1
@@ -4829,8 +4902,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           d0 <- sum(-0.5 * (LIV * log(2*pi) + sum(log(d))) - (0.5*z))
           ### Accept/Reject
           log.u <- log(runif(1))
-          log.alpha <- Mo1[["LP"]] - Mo0[["LP"]] + d1 - d0
-          if(!is.finite(log.alpha)) log.alpha <- 0
+          ### Independence ratio: pi(y)/pi(x) * q(x)/q(y)
+          log.alpha <- Mo1[["LP"]] - Mo0[["LP"]] + d0 - d1
+          if(!is.finite(log.alpha)) log.alpha <- -Inf
           if(log.u < log.alpha) {
                Mo0 <- Mo1
                Acceptance <- Acceptance + 1}
@@ -4874,6 +4948,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                cat("Iteration: ", iter, sep="", file=LogFile, append=TRUE)
           ### Current Posterior
           if(iter > 1) post[iter,] <- post[iter-1,]
+          ### Failed proposals record acceptance probability 0 rather than
+          ### a stale or undefined log.alpha
+          alpha.hat <- 0
           ### Propose new parameter values
           MVNz <- try(rbind(rnorm(LIV)) %*% chol(VarCov),
                silent=!Debug[["DB.chol"]])
@@ -4921,7 +4998,8 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                ### Accept/Reject
                log.u <- log(runif(1))
                log.alpha <- Mo1[["LP"]] - Mo0[["LP"]]
-               if(!is.finite(log.alpha)) log.alpha <- 0
+               if(!is.finite(log.alpha)) log.alpha <- -Inf
+               alpha.hat <- min(1, exp(log.alpha))
                if(log.u < log.alpha) {
                     Mo0 <- Mo1
                     post[iter,] <- Mo1[["parm"]]
@@ -4932,10 +5010,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                thinned[t.iter,] <- post[iter,]
                Dev[t.iter] <- Mo0[["Dev"]]
                Mon[t.iter,] <- Mo0[["Monitor"]]}
-          ### Save log.alpha
+          ### Save acceptance probability
           if({iter %% Periodicity} == 0)
-               tmpAlpha[Periodicity] <- min(1, exp(log.alpha))
-          else tmpAlpha[(iter %% Periodicity)] <- min(1, exp(log.alpha))
+               tmpAlpha[Periodicity] <- alpha.hat
+          else tmpAlpha[(iter %% Periodicity)] <- alpha.hat
           ### Shrinkage of Adaptive Proposal Variance
           if({iter < Adaptive} & {Acceptance > 5} &
                {Acceptance / iter < 0.05}) {
@@ -5027,6 +5105,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     round(Mo0[["LP"]],1), "\n", sep="",
                     file=LogFile, append=TRUE)
           ### Propose new parameter values
+          ### alpha.hat defaults to 0 so a failed proposal (Mo1 <- Mo0,
+          ### acceptance skipped) shrinks the scale instead of reusing a
+          ### stale or undefined log.alpha.
+          alpha.hat <- 0
           gr <- partial(Model, Mo0[["parm"]], Data)
           Dx <- {delta/max(delta, abs(gr))}*gr
           gamm <- min(gamma.const/iter, 1)
@@ -5038,9 +5120,8 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          "proposal in iteration", iter, ".\n",
                          file=LogFile, append=TRUE)
                U <- chol(as.positive.definite(sigma2*Lambda))}
-          prop <- as.vector((Mo0[["parm"]] +
-               {sigma2/2}*as.vector(Lambda %*% Dx)*Dx) +
-               rbind(rnorm(LIV)) %*% U)
+          mean.x <- Mo0[["parm"]] + {sigma2/2}*as.vector(Lambda %*% Dx)
+          prop <- as.vector(mean.x + rbind(rnorm(LIV)) %*% U)
           ### Log-Posterior of the proposed state
           Mo1 <- try(Model(prop, Data), silent=!Debug[["DB.Model"]])
           if(inherits(Mo1, "try-error")) {
@@ -5063,10 +5144,19 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                Mo1 <- Mo0
                }
           else {
-               ### Accept/Reject
+               ### Accept/Reject: the Langevin proposal is asymmetric, so
+               ### the Hastings ratio q(prop -> current)/q(current -> prop)
+               ### is required. Both kernels share covariance sigma2*Lambda.
+               gr1 <- partial(Model, Mo1[["parm"]], Data)
+               Dy <- {delta/max(delta, abs(gr1))}*gr1
+               mean.y <- Mo1[["parm"]] + {sigma2/2}*as.vector(Lambda %*% Dy)
+               wx <- backsolve(U, prop - mean.x, transpose=TRUE)
+               wy <- backsolve(U, Mo0[["parm"]] - mean.y, transpose=TRUE)
                log.u <- log(runif(1))
-               log.alpha <- Mo1[["LP"]] - Mo0[["LP"]]
-               if(!is.finite(log.alpha)) log.alpha <- 0
+               log.alpha <- Mo1[["LP"]] - Mo0[["LP"]] +
+                    0.5*(sum(wx^2) - sum(wy^2))
+               if(!is.finite(log.alpha)) log.alpha <- -Inf
+               alpha.hat <- min(exp(log.alpha), 1)
                if(log.u < log.alpha) {
                     Mo0 <- Mo1
                     Acceptance <- Acceptance + 1}}
@@ -5084,7 +5174,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           else mu <- {A/norm.mu}*mu.prop
           ### Adapt sigma
           sigma2 <- interval(sqrt(sigma2) +
-               gamm*(min(exp(log.alpha),1) - alpha.star),
+               gamm*(alpha.hat - alpha.star),
                epsilon[1], A, reflect=FALSE)^2
           ### Save Thinned Samples
           if(iter %% Thinning == 0) {
@@ -5126,8 +5216,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
      cat("\n##################################################\n",
           file=LogFile, append=TRUE)
      on.exit(stopCluster(cl))
-     varlist <- unique(c(ls(), ls(envir=.GlobalEnv),
-          ls(envir=parent.env(environment()))))
+     varlist <- unique(c(ls(), ls(envir=.GlobalEnv)))
      clusterExport(cl, varlist=varlist, envir=environment())
      clusterSetRNGStream(cl)
      wd <- getwd()
@@ -5159,9 +5248,13 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           ### Propose new parameter values
           for (i in 1:CPUs)
                prop[i,] <- Mo0[[i]][["parm"]] + rbind(rnorm(LIV)) %*% U
-          ### Log-Posterior of the proposed state
-          Mo1 <- parLapply(cl, 1:CPUs, function(x)
-               try(Model(prop[x,], Data), silent=!Debug[["DB.Model"]]))
+          ### Log-Posterior of the proposed state: pass the current rows
+          ### explicitly (extra positional args would be swallowed and the
+          ### workers would use a stale exported prop)
+          Mo1 <- parLapply(cl, lapply(1:CPUs, function(i) prop[i,]),
+               function(row, Model, Data, silent)
+               try(Model(row, Data), silent=silent),
+               Model, Data, !Debug[["DB.Model"]])
           for (i in 1:CPUs) {
                if(inherits(Mo1[[i]], "try-error")) {
                     if(Debug[["DB.Model"]] == TRUE) {
@@ -5189,7 +5282,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                log.u <- log(runif(1))
                log.alpha <- (Mo1[[i]][["LP"]] - Mo0[[i]][["LP"]]) /
                     Temperature[i]
-               if(!is.finite(log.alpha)) log.alpha <- 0
+               if(!is.finite(log.alpha)) log.alpha <- -Inf
                if(log.u < log.alpha) {
                     Mo0[[i]] <- Mo1[[i]]
                     if(i == coolest) {
@@ -5205,16 +5298,17 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                Temperature[swap[2]]} +
                {(Mo0[[swap[2]]][["LP"]] - Mo0[[swap[1]]][["LP"]]) /
                Temperature[swap[1]]}
-          if(!is.finite(log.alpha)) log.alpha <- 0
+          if(!is.finite(log.alpha)) log.alpha <- -Inf
           if(log.u < log.alpha) {
                Acceptance.swap <- Acceptance.swap + 1
                temp <- Mo0[[swap[2]]]
                Mo0[[swap[2]]] <- Mo0[[swap[1]]]
                Mo0[[swap[1]]] <- temp
-               if({swap[1] == coolest} & {iter %% Thinning == 0}) {
-                    thinned[t.iter,] <- Mo0[[swap[1]]][["parm"]]
-                    Dev[t.iter] <- Mo0[[swap[1]]][["Dev"]]
-                    Mon[t.iter,] <- Mo0[[swap[1]]][["Monitor"]]}}
+               ### Re-save whenever EITHER swapped chain is the coolest
+               if({coolest %in% swap} & {iter %% Thinning == 0}) {
+                    thinned[t.iter,] <- Mo0[[coolest]][["parm"]]
+                    Dev[t.iter] <- Mo0[[coolest]][["Dev"]]
+                    Mon[t.iter,] <- Mo0[[coolest]][["Monitor"]]}}
           }
      cat("\nSwap Acceptance Rate:",
           round(Acceptance.swap / Iterations, 5), "\n", file=LogFile,
@@ -5358,6 +5452,19 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                               "Current:", round(Mo0[["parm"]][j]),
                               "Proposed:", round(prop5[j],5),
                               file=LogFile, append=TRUE)}
+                    Mo2 <- Mo0}
+               else if(any(!is.finite(c(Mo2[["LP"]], Mo2[["Dev"]],
+                    Mo2[["Monitor"]])))) {
+                    if(Debug[["DB.Model"]] == TRUE) {
+                         cat("\nWARNING: Proposal resulted in non-finite",
+                              "value(s).\n", file=LogFile, append=TRUE)
+                         cat("  Iteration:", iter,
+                              "Current:", round(Mo0[["parm"]][j]),
+                              "Proposed:", round(prop5[j],5),
+                              file=LogFile, append=TRUE)}
+                    ### Keep the current state; a non-finite selected
+                    ### proposal must not be accepted via logadd dropping
+                    ### -Inf entries from the reference sum
                     Mo2 <- Mo0}
                prop3 <- c(rnorm(K-1, Mo2[["parm"]][j], tuning[j]),
                     Mo2[["parm"]][j])
@@ -5742,7 +5849,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           cat("\nFinding a reasonable initial value for epsilon...",
                file=LogFile, append=TRUE)
           epsilon <- 0.001
-          r0 <- runif(length(theta0))
+          r0 <- rnorm(length(theta0))
           ### Figure out which direction to move epsilon
           leap <- leapfrog(theta=theta0, r=r0, grad=grad0,
                epsilon=epsilon, Model=Model, Data=Data, Mo0=Mo0,
@@ -5815,7 +5922,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     Dev[t.iter] <- Mo0[["Dev"]]
                     Mon[t.iter,] <- Mo0[["Monitor"]]}}
           prop <- post[iter,]
-          r0 <- runif(LIV) ### r0 is momenta
+          r0 <- rnorm(LIV) ### r0 is momenta
           ### Joint log-probability of theta and momenta r
           joint <- Mo0[["LP"]] - 0.5 * as.vector(r0 %*% r0)
           ### Resample u ~ U([0, exp(joint)])
@@ -5931,11 +6038,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           if(Debug[["DB.eigen"]] == TRUE)
                cat("\nWARNING: Eigendecomposition failed.\n",
                     file=LogFile, append=TRUE)
-          S.eig <- NULL
-          DiagCovar <- matrix(0, floor(Iterations/Thinning)+1, LIV)
-          }
-     else DiagCovar <- matrix(diag(S.eig$vectors),
-               floor(Iterations/Thinning)+1, LIV, byrow=TRUE)
+          S.eig <- NULL}
+     DiagCovar <- matrix(diag(VarCov),
+          floor(Iterations/Thinning)+1, LIV, byrow=TRUE)
      tuning <- 1 #Tuning
      edge.scale <- 5 #Tuning
      if(A > Iterations)
@@ -6001,7 +6106,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          cat("  Iteration:", iter, "Proposal:\n",
                               paste("c(",paste(prop, collapse=","),")",
                               sep=""), "\n", file=LogFile, append=TRUE)}
-                    Mo1 <- Mo0
+                    ### Failed proposal is outside the slice: shrink the
+                    ### hyperrectangle, do not accept the current state
+                    Mo1 <- list(LP = -Inf)
                     }
                else if(any(!is.finite(c(Mo1[["LP"]], Mo1[["Dev"]],
                     Mo1[["Monitor"]])))) {
@@ -6012,7 +6119,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          cat("  Iteration:", iter, "Proposal:\n",
                               paste("c(",paste(prop, collapse=","),")",
                               sep=""), "\n", file=LogFile, append=TRUE)}
-                    Mo1 <- Mo0}
+                    Mo1 <- list(LP = -Inf)}
                if(Mo1[["LP"]] >= y.slice) break
                else if(all(abs(wt) < 1e-100)) {
                     Mo1 <- Mo0
@@ -6027,9 +6134,11 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                thinned[t.iter,] <- Mo0[["parm"]]
                Dev[t.iter] <- Mo0[["Dev"]]
                Mon[t.iter,] <- Mo0[["Monitor"]]
-               DiagCovar[t.iter,] <- diag(S.eig$vectors)}
+               DiagCovar[t.iter,] <- diag(VarCov)}
           }
-     if(A > 0) VarCov <- VarCov2
+     ### VarCov2 exists only if a decomposition occurred (iter <= A,
+     ### iter > 2, iter %% decomp.freq == 0); otherwise keep VarCov
+     if(exists("VarCov2")) VarCov <- VarCov2
      ### Output
      out <- list(Acceptance=Iterations,
           Dev=Dev,
@@ -6080,7 +6189,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                ### Accept/Reject
                log.u <- log(runif(1))
                log.alpha <- Mo1[["LP"]] - Mo0[["LP"]]
-               if(!is.finite(log.alpha)) log.alpha <- 0
+               if(!is.finite(log.alpha)) log.alpha <- -Inf
                if(log.u < log.alpha) {
                     Mo0 <- Mo1
                     Acceptance <- Acceptance + 1}}
@@ -6121,12 +6230,12 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                VarCov <- as.positive.definite(VarCov)}
           Iden.Mat <- diag(LIV)
           S.z <- try(t(chol(VarCov)), silent=!Debug[["DB.chol"]])
-          if(!inherits(S.z, "try-error")) {
+          if(!inherits(S.z, "try-error")) S <- S.z
+          else {
                if(Debug[["DB.chol"]] == TRUE)
                     cat("\nWARNING: Cholesky decomposition failed for",
                          "proposal.\n", file=LogFile, append=TRUE)
-               S <- S.z}
-          else S <- Iden.Mat
+               S <- Iden.Mat}
           DiagCovar <- matrix(diag(VarCov), floor(Iterations/Thinning)+1,
                LIV, byrow=TRUE)
           for (iter in 1:Iterations) {
@@ -6136,6 +6245,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          ",   Proposal: Multivariate,   LP: ",
                          round(Mo0[["LP"]],1), "\n", sep="",
                          file=LogFile, append=TRUE)
+               ### Failed proposals adapt with acceptance probability 0
+               ### rather than a stale or undefined log.alpha.
+               alpha.hat <- 0
                ### Propose New Parameter Values
                if(Dist == "t") U <- rt(LIV, df=5)
                else U <- rnorm(LIV)
@@ -6165,21 +6277,25 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     ### Accept/Reject
                     log.u <- log(runif(1))
                     log.alpha <- Mo1[["LP"]] - Mo0[["LP"]]
-                    if(!is.finite(log.alpha)) log.alpha <- 0
+                    if(!is.finite(log.alpha)) log.alpha <- -Inf
+                    alpha.hat <- min(1, exp(log.alpha))
                     if(log.u < log.alpha) {
                          Mo0 <- Mo1
                          Acceptance <- Acceptance + 1}}
                ### Adaptation
                eta <- min(1, LIV*{n + iter}^(-gamma))
                VarCov.test <- S %*% {Iden.Mat +
-                    eta*(min(1, exp(log.alpha)) - alpha.star) *
+                    eta*(alpha.hat - alpha.star) *
                     U %*% t(U) / sum(U*U)} %*% t(S)
                if(missing(VarCov.test) || !all(is.finite(VarCov.test)) ||
                     !is.matrix(VarCov.test)) {VarCov.test <- VarCov}
                if(!is.symmetric.matrix(VarCov.test))
                     VarCov.test <- as.symmetric.matrix(VarCov.test)
                if(is.positive.definite(VarCov.test)) {
-                    S.z <- try(t(chol(VarCov)), silent=!Debug[["DB.chol"]])
+                    ### Factor the UPDATED covariance: factoring the old
+                    ### VarCov breaks the S -> S(I + ...)S' recursion.
+                    S.z <- try(t(chol(VarCov.test)),
+                         silent=!Debug[["DB.chol"]])
                     if(!inherits(S.z, "try-error")) {
                          VarCov <- VarCov.test
                          S <- S.z
@@ -6238,6 +6354,8 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          file=LogFile, append=TRUE)
                ### Proceed by Block
                for (b in 1:B) {
+                    ### Failed proposals adapt with acceptance probability 0
+                    alpha.hat <- 0
                     ### Propose New Parameter Values
                     if(Dist == "t") U <- rt(length(Block[[b]]), df=5)
                     else U <- rnorm(length(Block[[b]]))
@@ -6273,7 +6391,8 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          ### Accept/Reject
                          log.u <- log(runif(1))
                          log.alpha <- Mo1[["LP"]] - Mo0[["LP"]]
-                         if(!is.finite(log.alpha)) log.alpha <- 0
+                         if(!is.finite(log.alpha)) log.alpha <- -Inf
+                         alpha.hat <- min(1, exp(log.alpha))
                          if(log.u < log.alpha) {
                               Mo0 <- Mo1
                               Acceptance <- Acceptance +
@@ -6281,14 +6400,15 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     ### Adaptation
                     eta <- min(1, length(Block[[b]])*{n + iter}^(-gamma))
                     VarCov.test <- S[[b]] %*% {Iden.Mat[[b]] +
-                         eta*(min(1, exp(log.alpha)) - alpha.star) *
+                         eta*(alpha.hat - alpha.star) *
                          U %*% t(U) / sum(U*U)} %*% t(S[[b]])
                     if(missing(VarCov.test) || !all(is.finite(VarCov.test)) ||
                          !is.matrix(VarCov.test)) {VarCov.test <- VarCov[[b]]}
                     if(!is.symmetric.matrix(VarCov.test))
                          VarCov.test <- as.symmetric.matrix(VarCov.test)
                     if(is.positive.definite(VarCov.test)) {
-                         S.z[[b]] <- try(t(chol(VarCov[[b]])),
+                         ### Factor the UPDATED covariance, not the old one
+                         S.z[[b]] <- try(t(chol(VarCov.test)),
                               silent=!Debug[["DB.chol"]])
                          if(!inherits(S.z[[b]], "try-error")) {
                               VarCov[[b]] <- VarCov.test
@@ -6366,7 +6486,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                else {
                     epsilon2 <- log(abs(Mo1[["parm"]][j] /
                          Mo0[["parm"]][j]))
-                    if(!is.finite(epsilon2)) epsilon2 <- 0
+                    ### -Inf means the reverse move has zero density:
+                    ### reject. NaN (0/0, no move) keeps the current state.
+                    if(is.nan(epsilon2)) epsilon2 <- 0
                     ### Accept/Reject
                     u2 <- log(runif(1)) < (epsilon2 + Mo1[["LP"]] -
                          Mo0[["LP"]])
@@ -6453,9 +6575,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     Mo1 <- Mo0
                     }
                prop <- Mo1[["parm"]]}
-          ### Accept/Reject
-          log.alpha <- Mo1[["LP"]] - Mo0[["LP"]] + exp(a)
-          if(!is.finite(log.alpha)) log.alpha <- 0
+          ### Accept/Reject: a accumulates the Jacobian as a product,
+          ### so its logarithm enters the ratio.
+          log.alpha <- Mo1[["LP"]] - Mo0[["LP"]] + log(a)
+          if(!is.finite(log.alpha)) log.alpha <- -Inf
           if(log(runif(1)) < log.alpha) {
                Mo0 <- Mo1
                Acceptance <- Acceptance + 1
@@ -6492,10 +6615,30 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
      parm.p <- Specs[["parm.p"]]
      selectable <- Specs[["selectable"]]
      selected <- Specs[["selected"]]
-     cur.parm <- cur.sel <- selected
-     cur.parm[which(selectable == 0)] <- 1
-     nonzero.post <- rep(0, LIV)
-     p <- parm.p
+     sel.idx <- which(selectable == 1)
+     m <- length(sel.idx)
+     cur.sel <- selected
+     ### Non-selectable parameters are always in the model
+     cur.sel[which(selectable == 0)] <- 1
+     ### The binomial size prior applies to the number of selected
+     ### selectable parameters; always-included parameters are not part
+     ### of it (the documented example sets bin.n to that count)
+     size.logprior <- function(k) dbinom(k, bin.n, bin.p, log=TRUE)
+     ### Density of the auxiliary birth value u = lambda*theta[v], where
+     ### theta is uniform on the unit sphere in R^LIV and lambda ~ U(0,1).
+     ### This is the dimension-matching term required by Green (1995);
+     ### the index-selection probabilities cancel between birth/death.
+     log.g <- function(u) {
+          a <- abs(u)
+          if(a >= 1) return(-Inf)
+          if(LIV == 1) return(-log(2))
+          if(a == 0) return(Inf)
+          if(LIV == 2) return(log(acosh(1/a)) - log(pi))
+          if(LIV == 3) return(log(-log(a)) - log(2))
+          lgamma(LIV/2) - lgamma(1/2) - lgamma((LIV-1)/2) +
+               log(integrate(function(t) (1-t^2)^((LIV-3)/2)/t,
+                    a, 1, rel.tol=1e-8)$value)}
+     n.attempt <- n.accept <- 0
      for (iter in 1:Iterations) {
           ### Print Status
           if(iter %% Status == 0)
@@ -6503,32 +6646,21 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     ",   Proposal: Componentwise,   LP: ",
                     round(Mo0[["LP"]],1), "\n", sep="",
                     file=LogFile, append=TRUE)
-          ### Propose a variable to include/exclude
-          v.change <- sample(LIV, 1, prob=selectable)
-          prop.sel <- cur.sel
-          prop.parm <- cur.parm
-          ### Change proposed size, but not above bin.n
-          if(sum(cur.sel) < bin.n) {
-               prop.sel[v.change] <- 1 - prop.sel[v.change]
-               prop.parm[v.change] <- 1 - prop.parm[v.change]}
-          else if(prop.sel[v.change] == 1) 
-               prop.parm[v.change] <- prop.sel[v.change] <- 0
-          ### Priors
-          prior.cur <- sum(dbern(cur.sel, p[which(selectable == 1)], log=TRUE),
-               dbinom(sum(cur.sel), bin.n, bin.p, log=TRUE))
-          prior.prop <- sum(dbern(prop.sel, p[which(selectable == 1)], log=TRUE),
-               dbinom(sum(prop.sel), bin.n, bin.p, log=TRUE))
-          ### Hit-And-Run Proposal Parameters
+          ### Hit-And-Run Proposal Parameters (Within-Model)
           theta <- rnorm(LIV)
           theta <- theta / sqrt(sum(theta*theta))
           lambda <- runif(1)
           ### Random-Scan Componentwise Estimation (Within-Model)
-          for (j in sample(which(cur.parm == 1))) {
-               ### Propose new parameter values
-               temp.post <- Mo0[["parm"]]
-               temp.post[which(temp.post == 0)] <- nonzero.post[which(temp.post == 0)]
-               temp.post[which(cur.parm == 0)] <- 0
-               prop <- Mo0[["parm"]] <- temp.post
+          ### sample() on a length-1 index k > 1 draws from 1:k; use a
+          ### safe permutation instead
+          incl <- which(cur.sel == 1)
+          if(length(incl) > 1) incl <- sample(incl)
+          for (j in incl) {
+               ### Propose new parameter values; excluded parameters are
+               ### held at zero (the same in the reverse move, since the
+               ### selection indicators do not change within-model)
+               prop <- Mo0[["parm"]]
+               prop[which(cur.sel == 0)] <- 0
                prop[j] <- prop[j] + lambda*theta[j]
                ### Log-Posterior of the proposed state
                Mo1 <- try(Model(prop, Data), silent=!Debug[["DB.Model"]])
@@ -6541,7 +6673,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                               "Current:", round(Mo0[["parm"]][j]),
                               "Proposed:", round(prop[j],5),
                               file=LogFile, append=TRUE)}
-                    Mo1 <- Mo0
+                    Mo1 <- list(LP=-Inf)
                     }
                else if(any(!is.finite(c(Mo1[["LP"]], Mo1[["Dev"]],
                     Mo1[["Monitor"]])))) {
@@ -6554,53 +6686,86 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                               "Current:", round(Mo0[["parm"]][j]),
                               "Proposed:", round(prop[j],5),
                               file=LogFile, append=TRUE)}
-                    Mo1 <- Mo0
+                    Mo1 <- list(LP=-Inf)
                     }
                ### Accept/Reject (Within-Model Move)
+               n.attempt <- n.attempt + 1
                u <- log(runif(1)) < (Mo1[["LP"]] - Mo0[["LP"]])
-               if(u == TRUE) Mo0 <- Mo1
-               if(Mo0[["parm"]][j] != 0) nonzero.post[j] <- Mo0[["parm"]][j]
-               Acceptance <- Acceptance + (u * (1 / sum(cur.parm)))}
+               if(u == TRUE) {
+                    Mo0 <- Mo1
+                    n.accept <- n.accept + 1}}
           ### Random-Scan Componentwise Estimation (Between-Models)
-          prop <- Mo0[["parm"]]
-          prop[v.change] <- prop.sel[v.change]*(prop[v.change] +
-               lambda*theta[v.change])
-          ### Log-Posterior of the proposed state
-          Mo1 <- try(Model(prop, Data), silent=!Debug[["DB.Model"]])
-          if(inherits(Mo1, "try-error")) {
-               if(Debug[["DB.Model"]] == TRUE) {
-                    cat("\nWARNING: Between-models proposal failed for",
-                         Data[["parm.names"]][j], ".\n",
-                         file=LogFile, append=TRUE)
-                    cat("  Iteration:", iter,
-                         "Current:", round(Mo0[["parm"]][j]),
-                         "Proposed:", round(prop[j],5),
-                         file=LogFile, append=TRUE)}
-               Mo1 <- Mo0
-               }
-          else if(any(!is.finite(c(Mo1[["LP"]], Mo1[["Dev"]],
-               Mo1[["Monitor"]])))) {
-               if(Debug[["DB.Model"]] == TRUE) {
-                    cat("\nWARNING: Between-models proposal for",
-                         Data[["parm.names"]][j],
-                         "resulted in non-finite value(s).\n",
-                         file=LogFile, append=TRUE)
-                    cat("  Iteration:", iter,
-                         "Current:", round(Mo0[["parm"]][j]),
-                         "Proposed:", round(prop[j],5),
-                         file=LogFile, append=TRUE)}
-               Mo1 <- Mo0
-               }
-          ### Accept/Reject (Between-Models Move)
-          u <- log(runif(1)) < (Mo1[["LP"]] - Mo0[["LP"]] + prior.prop -
-               prior.cur)
-          if(u == TRUE) {
-               Mo0 <- Mo1
-               cur.sel <- prop.sel
-               cur.parm <- prop.parm}
-          if(Mo0[["parm"]][v.change] != 0)
-               nonzero.post[v.change] <- Mo0[["parm"]][v.change]
-          Acceptance <- Acceptance + (u * (1 / sum(prop.parm)))
+          if(m > 0) {
+               ### Propose a variable to include/exclude
+               v.change <- sel.idx[sample.int(m, 1)]
+               prop.sel <- cur.sel
+               if(prop.sel[v.change] == 1)
+                    prop.sel[v.change] <- 0
+               else if(sum(cur.sel[sel.idx]) < bin.n)
+                    prop.sel[v.change] <- 1
+               ### No flip is possible for an excluded variable at the
+               ### size cap; skip rather than count a no-op as acceptance
+               if(prop.sel[v.change] != cur.sel[v.change]) {
+               ### Fresh auxiliary draw, independent of the current state
+               theta.b <- rnorm(LIV)
+               theta.b <- theta.b / sqrt(sum(theta.b*theta.b))
+               lambda.b <- runif(1)
+               prop <- Mo0[["parm"]]
+               if(prop.sel[v.change] == 1) {
+                    ### Birth: draw the new parameter from density g
+                    prop[v.change] <- lambda.b*theta.b[v.change]
+                    log.ratio <- -log.g(prop[v.change])}
+               else {
+                    ### Death: the current value is the discarded auxiliary
+                    log.ratio <- log.g(Mo0[["parm"]][v.change])
+                    prop[v.change] <- 0}
+               ### Priors: only the changed indicator differs, so the
+               ### other Bernoulli terms cancel
+               prior.cur <- dbern(cur.sel[v.change], parm.p[v.change],
+                    log=TRUE) + size.logprior(sum(cur.sel[sel.idx]))
+               prior.prop <- dbern(prop.sel[v.change], parm.p[v.change],
+                    log=TRUE) + size.logprior(sum(prop.sel[sel.idx]))
+               ### Log-Posterior of the proposed state
+               Mo1 <- try(Model(prop, Data), silent=!Debug[["DB.Model"]])
+               if(inherits(Mo1, "try-error")) {
+                    if(Debug[["DB.Model"]] == TRUE) {
+                         cat("\nWARNING: Between-models proposal failed for",
+                              Data[["parm.names"]][v.change], ".\n",
+                              file=LogFile, append=TRUE)
+                         cat("  Iteration:", iter,
+                              "Current:", round(Mo0[["parm"]][v.change]),
+                              "Proposed:", round(prop[v.change],5),
+                              file=LogFile, append=TRUE)}
+                    Mo1 <- list(LP=-Inf)
+                    }
+               else if(any(!is.finite(c(Mo1[["LP"]], Mo1[["Dev"]],
+                    Mo1[["Monitor"]])))) {
+                    if(Debug[["DB.Model"]] == TRUE) {
+                         cat("\nWARNING: Between-models proposal for",
+                              Data[["parm.names"]][v.change],
+                              "resulted in non-finite value(s).\n",
+                              file=LogFile, append=TRUE)
+                         cat("  Iteration:", iter,
+                              "Current:", round(Mo0[["parm"]][v.change]),
+                              "Proposed:", round(prop[v.change],5),
+                              file=LogFile, append=TRUE)}
+                    Mo1 <- list(LP=-Inf)
+                    }
+               ### Accept/Reject (Between-Models Move)
+               n.attempt <- n.attempt + 1
+               ### If both states are outside the size prior's support
+               ### (e.g., initial values above bin.n), let deaths proceed
+               ### so the chain can move back into support
+               prior.diff <- if(prior.cur == -Inf && prior.prop == -Inf) 0
+                    else prior.prop - prior.cur
+               log.alpha <- Mo1[["LP"]] - Mo0[["LP"]] + prior.diff +
+                    log.ratio
+               if(is.nan(log.alpha)) log.alpha <- -Inf
+               u <- log(runif(1)) < log.alpha
+               if(u == TRUE) {
+                    Mo0 <- Mo1
+                    cur.sel <- prop.sel
+                    n.accept <- n.accept + 1}}}
           ### Save Thinned Samples
           if(iter %% Thinning == 0) {
                t.iter <- floor(iter / Thinning) + 1
@@ -6609,7 +6774,8 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                Mon[t.iter,] <- Mo0[["Monitor"]]}
           }
      ### Output
-     out <- list(Acceptance=Acceptance,
+     out <- list(Acceptance=if(n.attempt > 0)
+          n.accept / n.attempt * Iterations else 0,
           Dev=Dev,
           DiagCovar=DiagCovar,
           Mon=Mon,
@@ -6673,7 +6839,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     reflections <- reflections + 1
                     prop <- prop0
                     g <- partial(Model, prop, Data)
-                    p <- p - 2*g*{(t(p) %*% g) / Norm(g)^2}}}
+                    p <- p - 2*g*as.vector((t(p) %*% g) / Norm(g)^2)}}
           Mo1 <- try(Model(prop, Data), silent=!Debug[["DB.Model"]])
           if(inherits(Mo1, "try-error")) {
                if(Debug[["DB.Model"]] == TRUE) {
@@ -6763,7 +6929,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     ### Accept/Reject
                     log.u <- log(runif(1))
                     log.alpha <- Mo1[["LP"]] - Mo0[["LP"]]
-                    if(!is.finite(log.alpha)) log.alpha <- 0
+                    if(!is.finite(log.alpha)) log.alpha <- -Inf
                     if(log.u < log.alpha) {
                         Mo0 <- Mo1
                         Acceptance <- Acceptance + 1}}
@@ -6837,7 +7003,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          ### Accept/Reject
                          log.u <- log(runif(1))
                          log.alpha <- Mo1[["LP"]] - Mo0[["LP"]]
-                         if(!is.finite(log.alpha)) log.alpha <- 0
+                         if(!is.finite(log.alpha)) log.alpha <- -Inf
                          if(log.u < log.alpha) {
                               Mo0 <- Mo1
                               Acceptance <- Acceptance +
@@ -6930,7 +7096,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                log.tuning <- log(tuning)
                tuning.num <- which(Acceptance.Rate > 0.44)
                log.tuning[tuning.num] <- log.tuning[tuning.num] + size
-               log.tuning[-tuning.num] <- log.tuning[-tuning.num] - size
+               ### -integer(0) is empty: shrink via the complement explicitly
+               tuning.num <- which(Acceptance.Rate <= 0.44)
+               log.tuning[tuning.num] <- log.tuning[tuning.num] - size
                tuning <- exp(log.tuning)
                a.iter <- floor(iter / Periodicity)
                DiagCovar[a.iter,] <- tuning}
@@ -6976,7 +7144,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                nlines=size, quiet=TRUE), size, Nc, byrow=TRUE)
           ### Propose new parameter values
           g <- partial(Model, Mo0[["parm"]], Data)
-          eta <- rnorm(LIV, 0, epsilon[iter])
+          ### SGLD update: (epsilon/2)*grad + N(0, epsilon), so the
+          ### noise standard deviation is sqrt(epsilon).
+          eta <- rnorm(LIV, 0, sqrt(epsilon[iter]))
           prop <- Mo0[["parm"]] + {epsilon[iter]/2}*g + eta
           ### Log-Posterior of the proposed state
           Mo1 <- try(Model(prop, Data), silent=!Debug[["DB.Model"]])
@@ -7191,7 +7361,11 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                              "\n", file=LogFile, append=TRUE)}
                                    Mo1 <- Mo0}
                               if(Mo1[["LP"]] >= y.slice) break
-                              else if(abs(R-L) < 1e-100) break
+                              else if(abs(R-L) < 1e-100) {
+                                   ### Interval collapsed: keep the current
+                                   ### point, not the last rejected proposal
+                                   Mo1 <- Mo0
+                                   break}
                               if(Mo1[["parm"]][j] > Mo0[["parm"]][j])
                                    R <- Mo1[["parm"]][j]
                               else L <- Mo1[["parm"]][j]}
@@ -7201,6 +7375,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                else if(Type[[b]] == "Nominal") {
                     for (j in sample(Block[[b]])) {
                          y.slice <- Mo0[["LP"]] - rexp(1)
+                         prop <- Mo0[["parm"]]
                          LP.grid <- theta <- Bounds[[b]][1]:Bounds[[b]][2]
                          for (i in 1:length(LP.grid)) {
                               prop[j] <- theta[i]
@@ -7225,7 +7400,8 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                    }
                               else if(Mo1[["LP"]] < y.slice)
                                    LP.grid[i] <- 0
-                              else LP.grid[i] <- exp(Mo1[["LP"]])}
+                              ### Uniform over the slice, not density-weighted
+                              else LP.grid[i] <- 1}
                          if(sum(LP.grid) > 0)
                               LP.grid <- LP.grid / sum(LP.grid)
                          else LP.grid <- rep(1/length(LP.grid),
@@ -7236,8 +7412,15 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                    prob=LP.grid)]
                               Mo1 <- try(Model(prop, Data),
                                    silent=!Debug[["DB.Model"]])
-                              if(is.finite(Mo1[["LP"]])) {
-                                   if(Mo1[["LP"]] >= y.slice) break}}
+                              if(!inherits(Mo1, "try-error") &&
+                                   is.finite(Mo1[["LP"]])) {
+                                   if(Mo1[["LP"]] >= y.slice) break}
+                              else if(all(LP.grid == 1/length(LP.grid))) {
+                                   ### Uniform fallback means no grid point
+                                   ### was in the slice: keep the current
+                                   ### point rather than loop forever
+                                   Mo1 <- Mo0
+                                   break}}
                          Mo0 <- Mo1
                          }
                     }
@@ -7393,7 +7576,11 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                                              "\n", file=LogFile, append=TRUE)}
                                    Mo1 <- Mo0}
                               if(Mo1[["LP"]] >= y.slice) break
-                              else if(abs(R-L) < 1e-100) break
+                              else if(abs(R-L) < 1e-100) {
+                                   ### Interval collapsed: keep the current
+                                   ### point, not the last rejected proposal
+                                   Mo1 <- Mo0
+                                   break}
                               if(Mo1[["parm"]][j] > Mo0[["parm"]][j])
                                    R <- Mo1[["parm"]][j]
                               else L <- Mo1[["parm"]][j]}
@@ -7520,7 +7707,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                if(2*(l-1) < L) momentum1 <- momentum1 * sqrt.Temp
                else momentum1 <- momentum1 / sqrt.Temp
                momentum1 <- momentum1 + (epsilon/2) * gr
-               prop <- prop + as.vector(epsilon %*% invm) * momentum1
+               prop <- prop + epsilon * as.vector(invm %*% momentum1)
                Mo1 <- try(Model(prop, Data), silent=!Debug[["DB.Model"]])
                if(inherits(Mo1, "try-error")) {
                     if(Debug[["DB.Model"]] == TRUE) {
@@ -7640,7 +7827,6 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           {
           phi <- runif(dim) < pphi
           sigma <- max(phi*abs(xp - x))
-          x + sigma*rnorm(dim)*phi
           return(list(rt=x + sigma*rnorm(dim)*phi, nphi=sum(phi),
                sigma=sigma))
           }
@@ -7693,7 +7879,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     if(!inherits(Mo1.2, "try-error")) {
                          check1 <- TRUE
                          if(is.finite(Mo1.2[["LP"]]) &
-                              identical(yp, as.vector(Mo1.2[["LP"]])))
+                              identical(yp, as.vector(Mo1.2[["parm"]])))
                               check2 <- TRUE}
                     if(check1 & check2) {
                          propUp <- Mo1.2[["LP"]] * -1 ### Symmetric Proposal
@@ -7806,8 +7992,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                               check2 <- TRUE}
                     if(check1 & check2 & !identical(yp, x)) {
                          propUp <- Mo1.2[["LP"]] * -1
-                         W1 <- G3U(nphi, sigma,  yp, xp,  x)
-                         W2 <- G3U(nphi, sigma,  xp, yp,  x)
+                         ### Reverse kernel scale uses the moved pair (x, yp)
+                         sigma.rev <- max(abs(x - yp))
+                         W1 <- G3U(nphi, sigma,     yp, xp, x)
+                         W2 <- G3U(nphi, sigma.rev, xp, yp, x)
                          A <- exp((U - propU) + (Up - propUp) + (W1 - W2))}
                     else {
                          propUp <- NULL
@@ -7832,8 +8020,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                               check2 <- TRUE}
                     if(check1 & check2 & !identical(y, xp)) {
                          propU <- Mo1.1[["LP"]] * -1
-                         W1 <- G3U(nphi, sigma, y, x, xp)
-                         W2 <- G3U(nphi, sigma, x, y, xp)
+                         ### Reverse kernel scale uses the moved pair (y, xp)
+                         sigma.rev <- max(abs(y - xp))
+                         W1 <- G3U(nphi, sigma,     y, x, xp)
+                         W2 <- G3U(nphi, sigma.rev, x, y, xp)
                          A <- exp((U - propU) + (Up - propUp) + (W1 - W2))}
                     else {
                          propU <- NULL
@@ -7862,8 +8052,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                               check2 <- TRUE}
                     if(check1 & check2 & !identical(yp, x)) {
                          propUp <- Mo1.2[["LP"]] * -1
-                         W1 <- G4U(nphi, sigma, yp, xp, x)
-                         W2 <- G4U(nphi, sigma, xp, yp, x)
+                         ### Reverse kernel scale uses the moved pair (x, yp)
+                         sigma.rev <- max(abs(x - yp))/3
+                         W1 <- G4U(nphi, sigma,     yp, xp, x)
+                         W2 <- G4U(nphi, sigma.rev, xp, yp, x)
                          A <- exp((U - propU) + (Up - propUp) + (W1 - W2))}
                     else {
                          propUp <- NULL
@@ -7888,8 +8080,10 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                               check2 <- TRUE}
                     if(check1 & check2 & !identical(y, xp)) {
                          propU <- Mo1.1[["LP"]] * -1
-                         W1 <- G4U(nphi, sigma, y, x, xp)
-                         W2 <- G4U(nphi, sigma, x, y, xp)
+                         ### Reverse kernel scale uses the moved pair (y, xp)
+                         sigma.rev <- max(abs(y - xp))/3
+                         W1 <- G4U(nphi, sigma,     y, x, xp)
+                         W2 <- G4U(nphi, sigma.rev, x, y, xp)
                          A <- exp((U - propU) + (Up - propUp) + (W1 - W2))}
                     else {
                          propU <- NULL
@@ -8175,7 +8369,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          Mo1 <- Mo0}
                     prop <- Mo1[["parm"]]
                     if(Mo1[["LP"]] >= y.slice) break
-                    else if(abs(prop.offset < 1e-100)) {
+                    else if(abs(prop.offset) < 1e-100) {
                          Mo1 <- Mo0
                          break}
                     if(prop.offset < 0) L <- prop.offset
@@ -8186,7 +8380,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     thinned[t.iter,] <- Mo1[["parm"]]
                     Dev[t.iter] <- Mo1[["Dev"]]
                     Mon[t.iter,] <- Mo1[["Monitor"]]
-                    DiagCovar[t.iter,] <- diag(S.eig$vectors)}
+                    DiagCovar[t.iter,] <- diag(VarCov)}
                obs.sum <- obs.sum + Mo1[["parm"]]
                obs.scatter <- obs.scatter + tcrossprod(Mo1[["parm"]])
                Mo0 <- Mo1}
@@ -8253,7 +8447,8 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          v <- S.eig[[b]]$vectors[,which.eig] *
                               sqrt(abs(S.eig[[b]]$values[which.eig]))}
                     ### Slice Interval
-                    Mo0.1 <- try(Model(Mo0[["parm"]][Block[[b]]], Data),
+                    ### Evaluate the FULL parameter vector, not just the block
+                    Mo0.1 <- try(Model(Mo0[["parm"]], Data),
                          silent=!Debug[["DB.Model"]])
                     if(inherits(Mo0.1, "try-error")) {
                          if(Debug[["DB.Model"]] == TRUE) {
@@ -8426,7 +8621,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                               Mo1 <- Mo0}
                          prop <- Mo1[["parm"]]
                          if(Mo1[["LP"]] >= y.slice) break
-                         else if(abs(prop.offset < 1e-100)) {
+                         else if(abs(prop.offset) < 1e-100) {
                               Mo1 <- Mo0
                               break}
                          if(prop.offset < 0) L <- prop.offset
@@ -8437,7 +8632,7 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                          thinned[t.iter,] <- Mo1[["parm"]]
                          Dev[t.iter] <- Mo1[["Dev"]]
                          Mon[t.iter,] <- Mo1[["Monitor"]]
-                         DiagCovar[t.iter,Block[[b]]] <- diag(S.eig[[b]]$vectors)}
+                         DiagCovar[t.iter,Block[[b]]] <- diag(VarCov[[b]])}
                     obs.sum[[b]] <- obs.sum[[b]] + Mo1[["parm"]][Block[[b]]]
                     obs.scatter[[b]] <- obs.scatter[[b]] +
                          tcrossprod(Mo1[["parm"]][Block[[b]]])
@@ -8465,7 +8660,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
      for (k in 1:ncol(Dyn)) {for (t in 1:nrow(Dyn)) {
           Dyn[t,k] <- which(parm.names == Dyn[t,k])}}
      Dyn <- matrix(as.numeric(Dyn), nrow(Dyn), ncol(Dyn))
-     Dyn <- matrix(Dyn[-c(1:(Begin-1)),], nrow(Dyn)-Begin+1, ncol(Dyn))
+     ### 1:(Begin-1) is c(1,0) when Begin=1, which would drop row 1
+     if(Begin > 1)
+          Dyn <- matrix(Dyn[-c(1:(Begin-1)),], nrow(Dyn)-Begin+1, ncol(Dyn))
      n.samples <- nrow(Fit$Posterior1)
      mults <- Iterations / n.samples
      samps <- rep(1:n.samples, each=mults)
@@ -8486,6 +8683,17 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     file=LogFile, append=TRUE)
           ### Store Current Posterior
           if(iter > 1) post[iter,as.vector(Dyn)] <- post[iter-1,as.vector(Dyn)]
+          ### Re-evaluate at the current static parameters so the acceptance
+          ### ratio and saved Dev/Mon refer to the same state as post[iter,]
+          Mo0 <- try(Model(post[iter,], Data), silent=!Debug[["DB.Model"]])
+          if(inherits(Mo0, "try-error") ||
+               any(!is.finite(c(Mo0[["LP"]], Mo0[["Dev"]],
+               Mo0[["Monitor"]])))) {
+               if(iter > 1) {
+                    post[iter,as.vector(Dyn)] <- post[iter-1,as.vector(Dyn)]
+                    Mo0 <- Model(post[iter,], Data)}
+               else stop("The model failed at the initial values.",
+                    file=LogFile, append=TRUE)}
           ### Select Order of Parameters
           if(ncol(Dyn) == 1) dynsample <- sample(Dyn)
           else dynsample <- as.vector(apply(Dyn, 1, sample))
@@ -8534,7 +8742,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                log.tuning <- log(tuning)
                tuning.num <- which(Acceptance.Rate > 0.44)
                log.tuning[tuning.num] <- log.tuning[tuning.num] + size
-               log.tuning[-tuning.num] <- log.tuning[-tuning.num] - size
+               ### -integer(0) is empty: shrink via the complement explicitly
+               tuning.num <- which(Acceptance.Rate <= 0.44)
+               log.tuning[tuning.num] <- log.tuning[tuning.num] - size
                tuning <- exp(log.tuning)
                a.iter <- floor(iter / Periodicity)
                DiagCovar[a.iter,] <- tuning}
@@ -8565,7 +8775,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
      for (k in 1:ncol(Dyn)) {for (t in 1:nrow(Dyn)) {
           Dyn[t,k] <- which(parm.names == Dyn[t,k])}}
      Dyn <- matrix(as.numeric(Dyn), nrow(Dyn), ncol(Dyn))
-     Dyn <- matrix(Dyn[-c(1:(Begin-1)),], nrow(Dyn)-Begin+1, ncol(Dyn))
+     ### 1:(Begin-1) is c(1,0) when Begin=1, which would drop row 1
+     if(Begin > 1)
+          Dyn <- matrix(Dyn[-c(1:(Begin-1)),], nrow(Dyn)-Begin+1, ncol(Dyn))
      n.samples <- nrow(Fit$Posterior1)
      mults <- Iterations / n.samples
      samps <- rep(1:n.samples, each=mults)
@@ -8584,12 +8796,17 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
                     file=LogFile, append=TRUE)
           ### Store Current Posterior
           if(iter > 1) post[iter,as.vector(Dyn)] <- post[iter-1,as.vector(Dyn)]
-          ### Save Thinned Samples
-          if(iter %% Thinning == 0) {
-               t.iter <- floor(iter / Thinning) + 1
-               thinned[t.iter,] <- Mo0[["parm"]]
-               Dev[t.iter] <- Mo0[["Dev"]]
-               Mon[t.iter,] <- Mo0[["Monitor"]]}
+          ### Re-evaluate at the current static parameters so the acceptance
+          ### ratio refers to the same conditional target as the proposal
+          Mo0 <- try(Model(post[iter,], Data), silent=!Debug[["DB.Model"]])
+          if(inherits(Mo0, "try-error") ||
+               any(!is.finite(c(Mo0[["LP"]], Mo0[["Dev"]],
+               Mo0[["Monitor"]])))) {
+               if(iter > 1) {
+                    post[iter,as.vector(Dyn)] <- post[iter-1,as.vector(Dyn)]
+                    Mo0 <- Model(post[iter,], Data)}
+               else stop("The model failed at the initial values.",
+                    file=LogFile, append=TRUE)}
           ### Select Order of Parameters
           if(ncol(Dyn) == 1) dynsample <- sample(Dyn)
           else dynsample <- as.vector(apply(Dyn, 1, sample))

@@ -1,4 +1,236 @@
-2026-12-07 Fixed delayed-rejection bugs in DRAM and DRM (.mcmcdram, .mcmcdrm):
+2026-12-07 Fixed Slice (.mcmcslice): the Nominal branch now initializes
+           prop from the current state at the start of each component
+           update. Previously prop was undefined when Nominal was the
+           first branch to run (e.g. all-Nominal Type), erroring with
+           "object 'prop' not found"; it only worked by accident when a
+           Continuous/Ordinal block had run earlier in the same call.
+2026-12-07 Version 16.1.9: sampler audit release. All fixes below were
+           verified numerically against analytic targets and carry
+           regression or verification tests (97 tests).
+2026-12-07 Sampler audit summary: entries below marked (MAJOR) are
+           breaking bugs -- crashes or hangs, frozen/collapsed chains,
+           grossly wrong stationary distributions, or saved samples
+           inconsistent with the internal chain. Unmarked entries are
+           moderate biases, adaptation defects, or robustness fixes.
+           CHARM, RSS, SMWG, and pCN were verified correct by moment
+           recovery (see entry below).
+2026-12-07 Verified CHARM, RSS, SMWG, and pCN by moment recovery against
+           analytic targets (N(0,I), correlated normals, and the pCN
+           conjugate posterior under its likelihood-only LP convention);
+           all four recover means, variances, and covariances. Added
+           verification tests for each. Fixed a deprecation warning in
+           RSS (.mcmcrss): the reflection update multiplied by the
+           length-1 matrix from t(p) %*% g; now as.vector(). The
+           sample(Dyn) length-1 trap in SMWG only perturbs scan order
+           (each componentwise step stays valid), so it is left as-is.
+2026-12-07 Fixed (MAJOR) RJ (.mcmcrj): the between-models acceptance ratio now
+           includes the auxiliary birth density g(u) for u = lambda*theta
+           (Green 1995 dimension matching); without it, included N(0,1)
+           values had variance ~0.25 instead of 1. The birth draw is now
+           independent of the within-model sweep's direction (the shared
+           draw made the birth value depend on the current state). The
+           Bernoulli inclusion prior now indexes parm.p by the changed
+           variable instead of recycling p[selectable==1] against the
+           full indicator vector, which misassigned probabilities when
+           any parameter was non-selectable (inclusion 0.63 vs truth
+           0.40). The size prior counts only selectable parameters,
+           matching the documented example. Initial sizes above bin.n
+           no longer crash (both log-priors -Inf gave a NaN comparison),
+           excluded parameters are pinned to zero within-model instead
+           of restored from stale history, failed proposals reject
+           instead of counting as acceptances, and Acceptance is a
+           finite per-proposal rate (previously NaN whenever the empty
+           model was proposed). Added regression tests.
+2026-12-07 Fixed RJ (.mcmcrj): the within-model random scan no longer uses
+           sample() on a possibly length-1 index vector (sample(k) for a
+           single included index k > 1 draws from 1:k, updating EXCLUDED
+           parameters); a safe permutation is used instead. The deeper
+           birth/death proposal-ratio and state-mutation issues are
+           algorithm-design problems left for separate review. Added
+           regression test.
+2026-12-07 Fixed AHMC (.mcmcahmc): same leapfrog drift correction as HMC
+           (epsilon * M^-1 p instead of (epsilon' M^-1) elementwise-times
+           p); with non-diagonal mass and adaptation disabled the
+           covariance is now recovered (acceptance 0.998). The
+           unique-values epsilon heuristic remains as designed.
+           Added regression test.
+2026-12-07 Fixed THMC (.mcmcthmc): same leapfrog drift correction as HMC
+           (epsilon * M^-1 p instead of (epsilon' M^-1) elementwise-times
+           p), which biased the covariance for non-diagonal mass.
+           Added regression test.
+2026-12-07 Fixed HMC (.mcmchmc): the leapfrog position drift is now
+           epsilon * (M^-1 p) instead of (epsilon' M^-1) elementwise-times
+           p, which is only equivalent for diagonal mass; with
+           off-diagonal mass the covariance was biased (e.g. var 2.00 vs
+           1.89) and acceptance depressed. Added regression test.
+2026-12-07 Fixed Gibbs (.mcmcgibbs): the full-conditional branch now guards
+           non-finite LP/Dev/Monitor like the MWG branch (a numerically bad
+           FC draw previously propagated a non-finite state into
+           thinned/Dev/Mon). Added regression test.
+2026-12-07 Fixed ADMG (.mcmcadmg): the adaptive-scale exponent is no longer
+           multiplied by the eigenvalue (exp(2*s$d*(rate-0.3)) reached
+           e^94 for variance-235 targets, making proposals astronomical
+           whenever the acceptance rate rose above target); now
+           exp(2*(rate-0.3)). Acceptance on large-scale targets improved
+           from 0.15 to 0.31 with correct moments. Added regression test.
+2026-12-07 Fixed (MAJOR) IM (.mcmcim): the independence acceptance ratio now uses
+           q(current)/q(proposal) (d0 - d1); the reversed sign (d1 - d0)
+           biased the stationary distribution (N(0,1) variance 0.35 with
+           q = N(0,1.1), now 1.00). Added regression test.
+2026-12-07 Fixed RDMH (.mcmcrdmh): a -Inf multiplicative Jacobian (reverse
+           move has zero density) now rejects instead of being clamped to
+           0 and accepted without the Jacobian; the benign 0/0 no-move NaN
+           still keeps the current state. Added regression test.
+2026-12-07 Fixed (MAJOR) INCA (.mcmcinca): the adaptation buffer records the current
+           iteration's acceptance probability, defaulting to 0 on failed
+           proposals (previously reused a stale log.alpha, and crashed if
+           the first proposal errored); non-finite acceptance rejects
+           instead of accepting. Added regression tests.
+2026-12-07 Fixed MTM (.mcmcmtm): the selected proposal Mo2 now has the
+           same non-finite LP/Dev/Monitor guard as every other Model call
+           (previously a non-finite selected state could be accepted
+           because logadd silently drops -Inf entries from the reference
+           sum). Added regression test.
+2026-12-07 Fixed (MAJOR) OHSS (.mcmcohss): a failed or non-finite proposal now
+           shrinks the hyperrectangle instead of counting as slice
+           acceptance; the final VarCov assignment no longer crashes when
+           no eigendecomposition occurred (A shorter than the
+           decomposition period); DiagCovar records proposal variances
+           instead of the diagonal of the eigenvector matrix and no longer
+           crashes when the initial eigen failed. Added regression tests.
+2026-12-07 Fixed ESS (.mcmcess): a failed or non-finite proposal now shrinks
+           the ellipse bracket instead of being replaced by the current
+           state and counted as acceptance (log.alpha coerced to 0); a
+           collapsed bracket keeps the current point instead of looping;
+           non-finite acceptance rejects. Both branches fixed. Note ESS
+           follows the likelihood-only convention (VarCov is the prior
+           covariance). Added regression tests.
+2026-12-07 Fixed (MAJOR) AFSS (.mcmcafss): a failed or non-finite proposal in the
+           shrinkage loop now shrinks the bracket instead of being replaced
+           by the current state and counted as a slice acceptance; stepping
+           out stops on a failed evaluation instead of retracting the
+           endpoint inward (lower + w / upper - w could cross zero and
+           exclude the current point from the bracket, invalidating
+           shrinkage). On U(-2,2)^2 with error-signaled support, variance
+           was 0.85 vs the correct 1.33, now 1.33. Both branches fixed.
+           Added regression test.
+2026-12-07 Fixed (MAJOR) griddy-Gibbs helpers (.mcmcggcp, .mcmcggdp, .mcmcggcpp,
+           .mcmcggdpp, AGGCP/AGGCPP in .mcmcagg): a failed grid evaluation
+           now contributes -Inf instead of the current state's LP (which
+           could be the grid maximum, so invalid points were sampled);
+           the parallel discrete variant evaluates AT the grid values
+           instead of current + grid (it never evaluated the candidates
+           themselves); parallel grid workers catch model errors instead
+           of aborting the run and receive current rows explicitly.
+           Added regression tests.
+2026-12-07 Fixed DEMC (.mcmcdemc): the parallel-direction jitter is now
+           runif(LIV, -0.001, 0.001); raising it to the LIV-th power made
+           it degenerate (~1e-3^LIV) and, for even LIV, strictly positive,
+           breaking the proposal symmetry the LP-only ratio assumes;
+           non-finite acceptance rejects instead of accepting. Added
+           regression test.
+2026-12-07 Fixed USMWG (.mcmcusmwg): Begin=1 no longer drops the first
+           dynamic row (1:(Begin-1) evaluates to c(1,0)); the current state
+           is re-evaluated at each iteration's static parameters so the
+           acceptance ratio uses the same conditional target as the
+           proposal. Added regression test.
+2026-12-07 Fixed USAMWG (.mcmcusamwg): Begin=1 no longer drops the first
+           dynamic row (1:(Begin-1) evaluates to c(1,0)); the current state
+           is re-evaluated at each iteration's static parameters so the
+           acceptance ratio and saved Dev/Mon correspond to the saved
+           parameter row (previously stale on rejection); adaptation
+           shrinks tuning when all rates are below target (empty-index
+           no-op, as in SAMWG). Added regression test.
+2026-12-07 Fixed SAMWG (.mcmcsamwg): adaptation now shrinks tuning when all
+           acceptance rates are below the 0.44 target; previously
+           log.tuning[-tuning.num] with an empty tuning.num was a no-op,
+           freezing adaptation exactly when proposals were too large
+           (matching the correct .mcmcamwg implementation). Added
+           regression test.
+2026-12-07 Fixed (MAJOR) MCMCMC parallel tempering (.mcmcmcmcmc): the coolest
+           chain's saved state is now re-saved after any accepted swap
+           involving it (previously only swap[1] == coolest triggered the
+           re-save, so half of accepted swaps left thinned/Dev/Mon holding
+           the pre-swap state); workers receive the current proposal rows
+           explicitly instead of relying on a stale exported prop matrix;
+           non-finite MH and swap acceptance rejects instead of accepting.
+           Added regression test.
+2026-12-07 Fixed (MAJOR) Slice sampler (.mcmcslice): interval collapse now keeps
+           the current point instead of accepting the last rejected
+           (below-slice) proposal in the Continuous and Ordinal branches;
+           the Nominal branch draws uniformly over the slice as the slice
+           algorithm requires (was density-weighted exp(LP), which does
+           not leave the conditional invariant), guards against try-error
+           results in its rejection loop (previously 'subscript out of
+           bounds'), and keeps the current point when no grid point is in
+           the slice instead of looping forever. Added regression tests.
+2026-12-07 Fixed uess (.mcmcuess): shrinkage now tests abs(prop.offset)
+           < 1e-100; the misplaced parenthesis abs(prop.offset < 1e-100)
+           was TRUE for every negative offset, terminating shrinkage
+           early and biasing the chain (heavy-tailed target variance 3.6
+           vs ~2 for the correct slice sampler); the blockwise branch now
+           evaluates the full parameter vector instead of passing only
+           the block to Model; DiagCovar records proposal variances
+           instead of the diagonal of the eigenvector matrix (both
+           branches). Added regression tests.
+2026-12-07 Fixed t-walk (.mcmctwalk): the traverse move's support check
+           compared the proposal to Mo1.2[["LP"]] instead of
+           Mo1.2[["parm"]], so half of all traverse moves were
+           unconditionally rejected; blow and hop reverse-kernel densities
+           now use the reverse scale computed from the moved pair
+           (sigma' = max|x - yp|, /3 for hop) instead of reusing the
+           forward sigma, which biased the stationary distribution
+           (N(0,1) variance 0.90, now 1.00); removed a discarded duplicate
+           draw in Simh3. Added regression test.
+2026-12-07 Fixed (MAJOR) RAM (.mcmcram): adaptation now factors the UPDATED
+           covariance VarCov.test instead of the old VarCov in both the
+           multivariate and blockwise branches (the stale factor broke the
+           rank-one update recursion and lagged the proposal scale);
+           failed proposals adapt with acceptance probability 0 instead of
+           a stale or undefined log.alpha (previously crashed if the first
+           proposal errored); non-finite acceptance rejects; corrected an
+           inverted Cholesky warning at initialization. Added regression
+           tests.
+2026-12-07 Fixed (MAJOR) SGLD (.mcmcsgld): injected noise now has standard deviation
+           sqrt(epsilon) as the update (epsilon/2)*grad + N(0, epsilon)
+           requires (was epsilon, giving variance epsilon^2 and drastically
+           under-dispersed chains: stationary sd 0.003 vs 0.1 on a
+           100-observation Gaussian location model). Added regression test.
+2026-12-07 Fixed (MAJOR) refractive sampler (.mcmcrefractive): the accumulated
+           Jacobian product now enters acceptance as log(a) instead of
+           exp(a), which added at least e to every log-acceptance and made
+           nearly all proposals accepted (N(0,1) variance 4.03, now 1.01);
+           non-finite acceptance rejects. Added regression test.
+2026-12-07 Fixed NUTS (.mcmcnuts): momentum is drawn N(0,I) instead of
+           U(0,1), matching the kinetic term 0.5*||r||^2 used in the slice
+           and acceptance calculations (uniform momentum under-dispersed
+           the chain: N(0,1) variance 0.84, now 1.01). Same fix in
+           find.reasonable.epsilon. Added regression test.
+2026-12-07 Fixed (MAJOR) HMCDA (.mcmchmcda): acceptance now uses the proposed
+           log-posterior instead of the parameter vector (exp(prop - ...)
+           compared a LIV-vector against the joint, making acceptance
+           arbitrary); momentum is drawn N(0,I) instead of U(0,1) as the
+           kinetic term assumes; leapfrog applies each interior gradient
+           once and ends with a half-step (was 1.5x per interior step and
+           a full final step, breaking reversibility). N(0,1) variance was
+           4.24, now 0.97. Added regression test.
+2026-12-07 Fixed (MAJOR) MALA (.mcmcmala): acceptance now includes the Hastings
+           proposal-density ratio for the asymmetric gradient-drift
+           proposal (was LP-only, which froze the chain: acceptance 0 and
+           variance 0.004 on N(0,1)); sigma adaptation uses the current
+           iteration's acceptance probability, defaulting to 0 on failed
+           proposals instead of a stale or undefined log.alpha; non-finite
+           acceptance rejects. Added regression test.
+2026-12-07 Fixed (MAJOR) AIES (.mcmcaies): stretch variable now drawn from
+           g(z) proportional to 1/sqrt(z) on [1/beta, beta] as required by
+           the (LIV-1)*log(z) acceptance ratio (was 1/sqrt(U(1/beta,beta)),
+           which collapsed 1-D chains and biased all dimensions); parallel
+           path now evaluates the current proposals (workers previously
+           used a stale exported matrix), updates half-ensembles
+           conditional on the other half, uses per-walker stretch factors
+           in acceptance, and handles worker errors; non-finite acceptance
+           now rejects instead of accepting. Added regression test.
+2026-12-07 Fixed (MAJOR) delayed-rejection bugs in DRAM and DRM (.mcmcdram, .mcmcdrm):
            second-stage acceptance now includes the first-stage proposal
            density ratio q1(z,y)/q1(x,y) and rejects when the reverse
            first-stage move would surely be accepted, instead of coercing
