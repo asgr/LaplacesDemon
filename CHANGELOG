@@ -1,3 +1,10 @@
+2026-12-07 Sampler audit summary: entries below marked (MAJOR) are
+           breaking bugs -- crashes or hangs, frozen/collapsed chains,
+           grossly wrong stationary distributions, or saved samples
+           inconsistent with the internal chain. Unmarked entries are
+           moderate biases, adaptation defects, or robustness fixes.
+           CHARM, RSS, SMWG, and pCN were verified correct by moment
+           recovery (see entry below).
 2026-12-07 Verified CHARM, RSS, SMWG, and pCN by moment recovery against
            analytic targets (N(0,I), correlated normals, and the pCN
            conjugate posterior under its likelihood-only LP convention);
@@ -7,7 +14,7 @@
            length-1 matrix from t(p) %*% g; now as.vector(). The
            sample(Dyn) length-1 trap in SMWG only perturbs scan order
            (each componentwise step stays valid), so it is left as-is.
-2026-12-07 Fixed RJ (.mcmcrj): the between-models acceptance ratio now
+2026-12-07 Fixed (MAJOR) RJ (.mcmcrj): the between-models acceptance ratio now
            includes the auxiliary birth density g(u) for u = lambda*theta
            (Green 1995 dimension matching); without it, included N(0,1)
            values had variance ~0.25 instead of 1. The birth draw is now
@@ -57,7 +64,7 @@
            whenever the acceptance rate rose above target); now
            exp(2*(rate-0.3)). Acceptance on large-scale targets improved
            from 0.15 to 0.31 with correct moments. Added regression test.
-2026-12-07 Fixed IM (.mcmcim): the independence acceptance ratio now uses
+2026-12-07 Fixed (MAJOR) IM (.mcmcim): the independence acceptance ratio now uses
            q(current)/q(proposal) (d0 - d1); the reversed sign (d1 - d0)
            biased the stationary distribution (N(0,1) variance 0.35 with
            q = N(0,1.1), now 1.00). Added regression test.
@@ -65,7 +72,7 @@
            move has zero density) now rejects instead of being clamped to
            0 and accepted without the Jacobian; the benign 0/0 no-move NaN
            still keeps the current state. Added regression test.
-2026-12-07 Fixed INCA (.mcmcinca): the adaptation buffer records the current
+2026-12-07 Fixed (MAJOR) INCA (.mcmcinca): the adaptation buffer records the current
            iteration's acceptance probability, defaulting to 0 on failed
            proposals (previously reused a stale log.alpha, and crashed if
            the first proposal errored); non-finite acceptance rejects
@@ -75,7 +82,7 @@
            (previously a non-finite selected state could be accepted
            because logadd silently drops -Inf entries from the reference
            sum). Added regression test.
-2026-12-07 Fixed OHSS (.mcmcohss): a failed or non-finite proposal now
+2026-12-07 Fixed (MAJOR) OHSS (.mcmcohss): a failed or non-finite proposal now
            shrinks the hyperrectangle instead of counting as slice
            acceptance; the final VarCov assignment no longer crashes when
            no eigendecomposition occurred (A shorter than the
@@ -89,7 +96,7 @@
            non-finite acceptance rejects. Both branches fixed. Note ESS
            follows the likelihood-only convention (VarCov is the prior
            covariance). Added regression tests.
-2026-12-07 Fixed AFSS (.mcmcafss): a failed or non-finite proposal in the
+2026-12-07 Fixed (MAJOR) AFSS (.mcmcafss): a failed or non-finite proposal in the
            shrinkage loop now shrinks the bracket instead of being replaced
            by the current state and counted as a slice acceptance; stepping
            out stops on a failed evaluation instead of retracting the
@@ -98,7 +105,7 @@
            shrinkage). On U(-2,2)^2 with error-signaled support, variance
            was 0.85 vs the correct 1.33, now 1.33. Both branches fixed.
            Added regression test.
-2026-12-07 Fixed griddy-Gibbs helpers (.mcmcggcp, .mcmcggdp, .mcmcggcpp,
+2026-12-07 Fixed (MAJOR) griddy-Gibbs helpers (.mcmcggcp, .mcmcggdp, .mcmcggcpp,
            .mcmcggdpp, AGGCP/AGGCPP in .mcmcagg): a failed grid evaluation
            now contributes -Inf instead of the current state's LP (which
            could be the grid maximum, so invalid points were sampled);
@@ -131,7 +138,7 @@
            freezing adaptation exactly when proposals were too large
            (matching the correct .mcmcamwg implementation). Added
            regression test.
-2026-12-07 Fixed MCMCMC parallel tempering (.mcmcmcmcmc): the coolest
+2026-12-07 Fixed (MAJOR) MCMCMC parallel tempering (.mcmcmcmcmc): the coolest
            chain's saved state is now re-saved after any accepted swap
            involving it (previously only swap[1] == coolest triggered the
            re-save, so half of accepted swaps left thinned/Dev/Mon holding
@@ -139,7 +146,7 @@
            explicitly instead of relying on a stale exported prop matrix;
            non-finite MH and swap acceptance rejects instead of accepting.
            Added regression test.
-2026-12-07 Fixed Slice sampler (.mcmcslice): interval collapse now keeps
+2026-12-07 Fixed (MAJOR) Slice sampler (.mcmcslice): interval collapse now keeps
            the current point instead of accepting the last rejected
            (below-slice) proposal in the Continuous and Ordinal branches;
            the Nominal branch draws uniformly over the slice as the slice
@@ -166,7 +173,7 @@
            forward sigma, which biased the stationary distribution
            (N(0,1) variance 0.90, now 1.00); removed a discarded duplicate
            draw in Simh3. Added regression test.
-2026-12-07 Fixed RAM (.mcmcram): adaptation now factors the UPDATED
+2026-12-07 Fixed (MAJOR) RAM (.mcmcram): adaptation now factors the UPDATED
            covariance VarCov.test instead of the old VarCov in both the
            multivariate and blockwise branches (the stale factor broke the
            rank-one update recursion and lagged the proposal scale);
@@ -175,12 +182,12 @@
            proposal errored); non-finite acceptance rejects; corrected an
            inverted Cholesky warning at initialization. Added regression
            tests.
-2026-12-07 Fixed SGLD (.mcmcsgld): injected noise now has standard deviation
+2026-12-07 Fixed (MAJOR) SGLD (.mcmcsgld): injected noise now has standard deviation
            sqrt(epsilon) as the update (epsilon/2)*grad + N(0, epsilon)
            requires (was epsilon, giving variance epsilon^2 and drastically
            under-dispersed chains: stationary sd 0.003 vs 0.1 on a
            100-observation Gaussian location model). Added regression test.
-2026-12-07 Fixed refractive sampler (.mcmcrefractive): the accumulated
+2026-12-07 Fixed (MAJOR) refractive sampler (.mcmcrefractive): the accumulated
            Jacobian product now enters acceptance as log(a) instead of
            exp(a), which added at least e to every log-acceptance and made
            nearly all proposals accepted (N(0,1) variance 4.03, now 1.01);
@@ -190,7 +197,7 @@
            and acceptance calculations (uniform momentum under-dispersed
            the chain: N(0,1) variance 0.84, now 1.01). Same fix in
            find.reasonable.epsilon. Added regression test.
-2026-12-07 Fixed HMCDA (.mcmchmcda): acceptance now uses the proposed
+2026-12-07 Fixed (MAJOR) HMCDA (.mcmchmcda): acceptance now uses the proposed
            log-posterior instead of the parameter vector (exp(prop - ...)
            compared a LIV-vector against the joint, making acceptance
            arbitrary); momentum is drawn N(0,I) instead of U(0,1) as the
@@ -198,14 +205,14 @@
            once and ends with a half-step (was 1.5x per interior step and
            a full final step, breaking reversibility). N(0,1) variance was
            4.24, now 0.97. Added regression test.
-2026-12-07 Fixed MALA (.mcmcmala): acceptance now includes the Hastings
+2026-12-07 Fixed (MAJOR) MALA (.mcmcmala): acceptance now includes the Hastings
            proposal-density ratio for the asymmetric gradient-drift
            proposal (was LP-only, which froze the chain: acceptance 0 and
            variance 0.004 on N(0,1)); sigma adaptation uses the current
            iteration's acceptance probability, defaulting to 0 on failed
            proposals instead of a stale or undefined log.alpha; non-finite
            acceptance rejects. Added regression test.
-2026-12-07 Fixed AIES (.mcmcaies): stretch variable now drawn from
+2026-12-07 Fixed (MAJOR) AIES (.mcmcaies): stretch variable now drawn from
            g(z) proportional to 1/sqrt(z) on [1/beta, beta] as required by
            the (LIV-1)*log(z) acceptance ratio (was 1/sqrt(U(1/beta,beta)),
            which collapsed 1-D chains and biased all dimensions); parallel
@@ -213,7 +220,8 @@
            used a stale exported matrix), updates half-ensembles
            conditional on the other half, uses per-walker stretch factors
            in acceptance, and handles worker errors; non-finite acceptance
-           now rejects instead of accepting. Added regression test.2026-12-07 Fixed delayed-rejection bugs in DRAM and DRM (.mcmcdram, .mcmcdrm):
+           now rejects instead of accepting. Added regression test.
+2026-12-07 Fixed (MAJOR) delayed-rejection bugs in DRAM and DRM (.mcmcdram, .mcmcdrm):
            second-stage acceptance now includes the first-stage proposal
            density ratio q1(z,y)/q1(x,y) and rejects when the reverse
            first-stage move would surely be accepted, instead of coercing
