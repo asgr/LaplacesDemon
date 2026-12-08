@@ -230,7 +230,9 @@ IterativeQuadrature <- function(Model, parm, Data, Covar=NULL,
      LML <- list(LML=NA, VarCov=VarCov)
      if({sir == TRUE} & {converged == TRUE}) {
           cat("Estimating Log of the Marginal Likelihood\n")
-          lml <- LML(theta=posterior, LL=(dev*(-1/2)), method="NSIS")
+          LP2 <- LogPrior(Mon, Data, dev)
+          lml <- LML(theta=posterior, LL=(dev*(-1/2)), LP=LP2,
+               method="NSIS")
           LML[[1]] <- lml[[1]]}
      else if({sir == FALSE} & {converged == TRUE}) {
           cat("Estimating Log of the Marginal Likelihood\n")

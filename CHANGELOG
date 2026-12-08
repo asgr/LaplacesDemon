@@ -1,3 +1,31 @@
+2026-12-08 Fix: LML now includes the log-prior in the importance weights
+           of the GD and NSIS methods, via a new LP argument. The marginal
+           likelihood is Z = integral L(theta) pi(theta) d theta, but both
+           methods previously estimated integral L(theta) d theta, which
+           omits the prior probability of the posterior region. On a 2-D
+           Gaussian with an exact analytic log Z, GD returned +1.15 where
+           the truth was -2.66, and the +3.81 error matched the predicted
+           -log integral g(theta) pi(theta) d theta to three decimals. The
+           bias grows as (d/2) log(2 pi sigma_pi^2), so it is small for
+           narrow priors and larger for wide ones; it cancels between
+           models sharing a prior (as in BayesFactor) but not across prior
+           widths or dimensionality. GD with LP now recovers log Z exactly
+           on the analytic case. NSIS retains a pre-existing histogram
+           error of about -0.4 nats on the same case, which is unrelated to
+           the prior and does not shrink with sample size; that is left
+           unchanged here. New LogPrior(Monitor, Data, Dev) recovers the
+           log-prior from LP + Dev/2 without extra model evaluations, and
+           LaplacesDemon, Combine, PMC, IterativeQuadrature,
+           LaplaceApproximation, and VariationalBayes now pass it (so does
+           LaplacesDemon.hpc, which inherits it by calling LaplacesDemon),
+           so fit$LML recovers truth (+0.006 error, was +3.77). HME needs
+           no prior because E[1/L] = 1/Z is taken over the posterior; LME
+           obtains the prior through LP in the Model specification. Both
+           require a normalized prior and are unchanged. When LP is absent,
+           GD and NSIS report that the prior is omitted rather than
+           silently returning a biased estimate.
+           man/LML.Rd updated, man/LogPrior.Rd added, LogPrior exported.
+           Added tests.
 2026-12-08 New feature: Consort now reports the rank-normalized,
            folded split-Rhat (Vehtari et al., 2021) via
            Gelman.Diagnostic(list(object), split=TRUE). Unlike the

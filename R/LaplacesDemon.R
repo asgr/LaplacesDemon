@@ -1692,8 +1692,9 @@ LaplacesDemon <- function(Model, Data, Initial.Values, Covar=NULL,
           {Stat.at < thinned.rows}) {
           cat("Estimating Log of the Marginal Likelihood\n", file=LogFile,
                append=TRUE)
+          LP2 <- LogPrior(Mon2, Data, Dev2)
           LML <- LML(theta=thinned2, LL=as.vector(Dev2)*(-1/2),
-               method="NSIS")}
+               LP=LP2, method="NSIS")}
      time2 <- proc.time()
      ### Compile Output
      cat("Creating Output\n", file=LogFile, append=TRUE)

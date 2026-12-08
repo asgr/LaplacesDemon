@@ -7,14 +7,47 @@
 # matrix, its negative inverse).                                          #
 ###########################################################################
 
+LogPrior <- function(Monitor, Data, Dev)
+     {
+     ### The unnormalized joint posterior is LP = LL + log(prior), and
+     ### Deviance is Dev = -2 * LL, so log(prior) = LP + Dev/2. LP is
+     ### available whenever 'LP' is in mon.names, which is the default
+     ### convention in this package.
+     if(is.null(Monitor)) return(NULL)
+     Monitor <- matrix(Monitor)
+     mon.names <- Data[["mon.names"]]
+     if(is.null(mon.names)) return(NULL)
+     if(identical(ncol(Monitor), length(mon.names)))
+          colnames(Monitor) <- mon.names
+     pos.LP <- which(colnames(Monitor) == "LP")
+     if(length(pos.LP) != 1) return(NULL)
+     LP <- as.vector(Monitor[, pos.LP])
+     Dev <- as.vector(Dev)
+     if(length(Dev) != length(LP)) return(NULL)
+     return(LP + Dev / 2)
+     }
+
 LML <- function(Model=NULL, Data=NULL, Modes=NULL, theta=NULL, LL=NULL,
-     Covar=NULL, method="NSIS")
+     LP=NULL, Covar=NULL, method="NSIS")
      {
      LML.out <- list(LML=NA, VarCov=NA)
      if(!is.null(Modes) & !is.null(theta) & !is.null(LL) &
           !is.null(Covar) & method == "GD") {
+          if(!is.null(LP)) {
+               if(length(LP) != nrow(theta))
+                    stop("The length of LP differs from the number of ",
+                         "rows in theta.")
+               target <- as.vector(LL) + as.vector(LP)}
+          else {
+               cat("\nWARNING: LP was not supplied to LML with method GD.\n")
+               cat("     The log-prior is omitted from the importance\n")
+               cat("     weights, so the result is not the marginal\n")
+               cat("     likelihood: it omits the prior probability of\n")
+               cat("     the posterior region. Supply LP for a correct\n")
+               cat("     estimate.\n")
+               target <- as.vector(LL)}
           log.g.theta <- dmvn(theta, Modes, Covar, log=TRUE)
-          LML <- log(1 / mean(exp(log.g.theta - LL)))
+          LML <- log(1 / mean(exp(log.g.theta - target)))
           ### Output
           LML.out <- list(LML=LML, VarCov=NA)
           }
@@ -61,6 +94,29 @@ LML <- function(Model=NULL, Data=NULL, Modes=NULL, theta=NULL, LL=NULL,
           if(nrow(theta) != LLlen)
                stop("The number of rows in theta differs from the ",
                     "length of LL.")
+          ### The target density whose integral is estimated is the
+          ### unnormalized posterior density, LL + LP. Without LP, the
+          ### prior is omitted and the estimate is instead the integral
+          ### of the likelihood over the parameter space.
+          if(!is.null(LP)) {
+               if(!is.vector(LP) & !is.matrix(LP))
+                    stop("LP must be a vector.")
+               LP <- as.vector(LP)
+               if(length(LP) != LLlen)
+                    stop("The length of LP differs from the length of LL.")
+               if(any(!is.finite(LP)))
+                    stop("LP contains non-finite values. The log-prior ",
+                         "must be finite for the samples in theta.")
+               LPshift <- max(LP)
+               density <- LL + LP - LPshift}
+          else {
+               cat("\nWARNING: LP was not supplied to LML with method NSIS.\n")
+               cat("     The log-prior is omitted, so the result is not\n")
+               cat("     the marginal likelihood: it omits the prior\n")
+               cat("     probability of the posterior region. Supply LP\n")
+               cat("     for a correct estimate.\n")
+               LPshift <- 0
+               density <- LL}
           if(LLlen < 301) {
                cat("\nWARNING: At least 301 samples are required for NSIS in LML.\n")
                return(list(LML=NA, VarCov=NA))}
@@ -205,7 +261,7 @@ LML <- function(Model=NULL, Data=NULL, Modes=NULL, theta=NULL, LL=NULL,
                return(hist)
                }
           options(warn=-1)
-          comps <- .SplitComponents(theta, LL)
+          comps <- .SplitComponents(theta, density)
           width <- .GetWidth(comps$theta.hist, comps$theta.bw,
                comps$LL.hist, cov.prob)
           hist <- .PopulateHist(comps$theta.hist, comps$LL.hist, width)
@@ -219,7 +275,7 @@ LML <- function(Model=NULL, Data=NULL, Modes=NULL, theta=NULL, LL=NULL,
           conf.interval[which(conf.interval < .Machine$double.eps)] <- .Machine$double.eps
           conf.interval <- -log(conf.interval)
           options(warn=0)
-          LML <- ml.out$mll + hist$norm
+          LML <- ml.out$mll + hist$norm + LPshift
           LML[which(!is.finite(LML))] <- NA
           ### Output
           LML.out <- list(LML=LML, VarCov=NA)

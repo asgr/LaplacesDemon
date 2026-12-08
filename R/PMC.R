@@ -317,8 +317,9 @@ PMC <- function(Model, Data, Initial.Values, Covar=NULL, Iterations=10,
      ### Logarithm of the Marginal Likelihood
      LML <- list(LML=NA, VarCov=NA)
      cat("Estimating Log of the Marginal Likelihood\n")
+     LP2 <- LogPrior(Mon, Data, Dev)
      LML <- LML(theta=Posterior2,
-          LL=as.vector(Dev)*(-1/2), method="NSIS")
+          LL=as.vector(Dev)*(-1/2), LP=LP2, method="NSIS")
      time2 <- proc.time()
      ### Compile Output
      cat("Creating Output\n")

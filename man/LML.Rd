@@ -21,8 +21,8 @@
   approximation are available.
 }
 \usage{
-LML(Model=NULL, Data=NULL, Modes=NULL, theta=NULL, LL=NULL, Covar=NULL,
-method="NSIS")
+LML(Model=NULL, Data=NULL, Modes=NULL, theta=NULL, LL=NULL, LP=NULL,
+Covar=NULL, method="NSIS")
 }
 \arguments{
   \item{Model}{This is the model specification for the model that was
@@ -42,6 +42,17 @@ method="NSIS")
   \item{LL}{This is a vector of MCMC samples of the log-likelihood, and
     is specified only with the \code{GD}, \code{HME}, or \code{NSIS}
     methods.}
+  \item{LP}{This is an optional vector of MCMC samples of the
+    log-prior, matching the rows of \code{theta}. It is used only with
+    the \code{GD} and \code{NSIS} methods, where the quantity whose
+    integral is estimated is the unnormalized posterior density,
+    p(y|Theta)p(Theta). Supply \code{LP} to obtain an estimate of the
+    marginal likelihood; without it the prior is omitted and the result
+    is the integral of the likelihood alone (see Details). The prior
+    must be normalized, so that it integrates to one over the parameter
+    space. The \code{HME} method does not use \code{LP}, because the
+    prior is already implicit in the posterior distribution that
+    generated \code{theta}.}
   \item{Covar}{This argument accepts the covariance matrix of the
     posterior modes, and is used only with the \code{GD} or \code{LME}
     methods.}
@@ -69,6 +80,26 @@ method="NSIS")
   more stable estimator of the logarithm of the marginal
   likelihood. This method is unbiased, simulation-consistent, and
   usually satisfies the Gaussian central limit theorem.
+
+  The marginal likelihood is the integral of the unnormalized posterior
+  density, Z = integral p(y|Theta)p(Theta)dTheta, so the prior enters the
+  estimand. The \code{GD} and \code{NSIS} estimators respect this only
+  when \code{LP} is supplied: their importance weights are
+  g(Theta)/(p(y|Theta)p(Theta)), where g(Theta) is a normal density
+  centered on \code{Modes}. If \code{LP} is omitted, the prior factor is
+  absent from those weights and the estimate is instead the integral of
+  the likelihood alone, which omits the prior probability of the
+  posterior region and is not the marginal likelihood. The resulting bias
+  is -log integral g(Theta)p(Theta)dTheta, a constant for a given
+  \code{Modes}, \code{Covar}, and prior. It therefore cancels when
+  comparing models that share a prior, such as in
+  \code{\link{BayesFactor}}, but it does not cancel between models with
+  different priors or dimensionality. The \code{HME} method needs only
+  the log-likelihood, because the identity E[1/L] = 1/Z is taken over the
+  posterior distribution, which already accounts for the prior; the prior
+  must still be proper and normalized. The \code{LME} method obtains the
+  prior through \code{Model} and \code{Modes}, and likewise requires a
+  normalized prior in \code{LP}.
 
   The \code{HME} method, where HME stands for harmonic mean estimator,
   of Newton-Raftery (1994) is the easiest, and therefore fastest,
