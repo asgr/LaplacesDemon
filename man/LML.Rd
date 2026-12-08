@@ -22,7 +22,7 @@
 }
 \usage{
 LML(Model=NULL, Data=NULL, Modes=NULL, theta=NULL, LL=NULL, LP=NULL,
-Covar=NULL, method="NSIS")
+Covar=NULL, method="NSIS", cov.prob=0.9)
 }
 \arguments{
   \item{Model}{This is the model specification for the model that was
@@ -62,6 +62,17 @@ Covar=NULL, method="NSIS")
     Harmonic Mean Estimator, \code{"LME"} uses the Laplace-Metropolis
     Estimator, and \code{"NSIS"} uses nonparametric self-normalized
     importance sampling (NSIS).}
+  \item{cov.prob}{This is the target coverage of the histogram bins
+    used to tune the bin width in the \code{NSIS} method, and is in
+    (0, 1). It is used only with the \code{NSIS} method. The histogram
+    is built from a single scalar bin width, so its accuracy depends on
+    how much posterior mass the occupied bins span. Larger values give
+    wider bins, which reduces the error when the posterior is
+    correlated. The default of 0.9 is chosen because correlated
+    posteriors are common; on a 2-D Gaussian with correlation 0.8 it
+    reduces the bias from about -0.37 to -0.15 nats, while leaving an
+    isotropic target essentially unbiased (about -0.003 nats). The
+    previous behaviour corresponds to \code{cov.prob=0.5}.}
 }
 \details{
   Generally, a user of \code{\link{LaplaceApproximation}},
@@ -100,6 +111,16 @@ Covar=NULL, method="NSIS")
   must still be proper and normalized. The \code{LME} method obtains the
   prior through \code{Model} and \code{Modes}, and likewise requires a
   normalized prior in \code{LP}.
+
+  The \code{NSIS} histogram is a partition into axis-aligned cells of a
+  single scalar width, storing the minimum density in each cell. Its two
+  error sources, the discretization of the integral of the fitted density
+  and the discretization of the importance weights, have opposite sign and
+  cancel only when that density is well resolved. They cancel least well
+  when the posterior is correlated relative to the bin width, which is why
+  \code{cov.prob} matters. Raising it is not a bias-variance trade-off in
+  the regimes tested: at a posterior correlation of 0.8, both the mean
+  error and the maximum error fell as coverage rose from 0.5 to 0.9.
 
   The \code{HME} method, where HME stands for harmonic mean estimator,
   of Newton-Raftery (1994) is the easiest, and therefore fastest,

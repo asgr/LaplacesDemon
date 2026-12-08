@@ -28,7 +28,7 @@ LogPrior <- function(Monitor, Data, Dev)
      }
 
 LML <- function(Model=NULL, Data=NULL, Modes=NULL, theta=NULL, LL=NULL,
-     LP=NULL, Covar=NULL, method="NSIS")
+     LP=NULL, Covar=NULL, method="NSIS", cov.prob=0.9)
      {
      LML.out <- list(LML=NA, VarCov=NA)
      if(!is.null(Modes) & !is.null(theta) & !is.null(LL) &
@@ -125,7 +125,16 @@ LML <- function(Model=NULL, Data=NULL, Modes=NULL, theta=NULL, LL=NULL,
                     ",\n exceeds half the number of stationary samples,",
                     round(LLlen / 2), ",\n required for NSIS.\n")
                return(list(LML=NA, VarCov=NA))}
-          cov.prob <- 0.5
+          ### The histogram is built from a scalar bin width, so its
+          ### accuracy depends on how much of the posterior mass the
+          ### occupied bins span. cov.prob is the target coverage of the
+          ### bins used to tune the width: larger values give wider bins
+          ### and less error on correlated posteriors.
+          cov.prob <- as.vector(cov.prob)
+          if(length(cov.prob) != 1 || !is.finite(cov.prob))
+               stop("cov.prob must be a single finite value.")
+          if(cov.prob <= 0 || cov.prob >= 1)
+               stop("cov.prob must be in (0, 1).")
           bounds <- matrix(c(-Inf, Inf), 2, ncol(theta))
           .GetID <- function(point, center, width)
                {return(paste(floor((point - center) / width),

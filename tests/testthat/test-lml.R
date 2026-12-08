@@ -214,3 +214,124 @@ test_that("LaplacesDemon stores an unbiased LML when LP is monitored", {
                        LogFile = "")
   expect_equal(fit$LML, logZ, tolerance = 0.15)
 })
+
+# The NSIS histogram uses a scalar bin width, so accuracy degrades when the
+# posterior is correlated. cov.prob sets the bin coverage the width is tuned
+# to; a higher target gives wider bins and less error on correlated targets.
+
+correlated_case <- function(rho, seed, n = 2e5, d = 2, sdp = 2.5) {
+  A <- matrix(c(1, rho, 0, 1 - abs(rho) / 2), d, d)
+  P <- solve(A %*% t(A) + diag(1e-2, d))
+  mu <- c(0.6, -0.3)
+  S <- diag(sdp^2, d)
+  Q <- P + solve(S)
+  Sp <- solve(Q)
+  mup <- as.numeric(Sp %*% (P %*% mu))
+  logZ <- -0.5 * as.numeric(determinant(S)$modulus) -
+    0.5 * as.numeric(determinant(Q)$modulus) -
+    0.5 * as.numeric(t(mu) %*% P %*% mu) +
+    0.5 * as.numeric(t(P %*% mu) %*% Sp %*% (P %*% mu))
+  set.seed(seed)
+  theta <- mup + matrix(rnorm(n * d), n, d) %*% chol(Sp)
+  LL <- apply(theta, 1, function(z) {
+    u <- z - mu
+    -0.5 * sum(u * (P %*% u))
+  })
+  LP <- apply(theta, 1, function(z) {
+    -0.5 * sum(z * solve(S, z)) -
+      0.5 * as.numeric(determinant(S)$modulus) - 0.5 * d * log(2 * pi)
+  })
+  list(theta = theta, LL = LL, LP = LP, logZ = logZ)
+}
+
+test_that("cov.prob defaults to 0.9", {
+  expect_identical(formals(LML)$cov.prob, 0.9)
+})
+
+test_that("cov.prob is validated", {
+  cs <- correlated_case(0.4, 11, n = 1000)
+  expect_error(
+    LML(theta = cs$theta, LL = cs$LL, LP = cs$LP, method = "NSIS",
+        cov.prob = 1),
+    "cov.prob must be in \\(0, 1\\)"
+  )
+  expect_error(
+    LML(theta = cs$theta, LL = cs$LL, LP = cs$LP, method = "NSIS",
+        cov.prob = 0),
+    "cov.prob must be in \\(0, 1\\)"
+  )
+  expect_error(
+    LML(theta = cs$theta, LL = cs$LL, LP = cs$LP, method = "NSIS",
+        cov.prob = -0.1),
+    "cov.prob must be in \\(0, 1\\)"
+  )
+  expect_error(
+    LML(theta = cs$theta, LL = cs$LL, LP = cs$LP, method = "NSIS",
+        cov.prob = c(0.5, 0.9)),
+    "cov.prob must be a single finite value"
+  )
+  expect_error(
+    LML(theta = cs$theta, LL = cs$LL, LP = cs$LP, method = "NSIS",
+        cov.prob = NA_real_),
+    "cov.prob must be a single finite value"
+  )
+  expect_error(
+    LML(theta = cs$theta, LL = cs$LL, LP = cs$LP, method = "NSIS",
+        cov.prob = Inf),
+    "cov.prob must be a single finite value"
+  )
+})
+
+test_that("cov.prob does not affect methods that do not use a histogram", {
+  cs <- correlated_case(0.4, 12, n = 1e5)
+  # HME ignores cov.prob entirely
+  a <- LML(LL = cs$LL, method = "HME")$LML
+  b <- LML(LL = cs$LL, method = "HME", cov.prob = 0.5)$LML
+  expect_identical(a, b)
+  # GD ignores it too
+  Modes <- colMeans(cs$theta)
+  Covar <- cov(cs$theta)
+  g1 <- LML(Modes = Modes, theta = cs$theta, LL = cs$LL, LP = cs$LP,
+            Covar = Covar, method = "GD")$LML
+  g2 <- LML(Modes = Modes, theta = cs$theta, LL = cs$LL, LP = cs$LP,
+            Covar = Covar, method = "GD", cov.prob = 0.5)$LML
+  expect_equal(g1, g2, tolerance = 1e-12)
+})
+
+test_that("the new default improves accuracy on a correlated posterior", {
+  # rho = 0.8 gives cond(posterior covariance) around 8, where the scalar bin
+  # width is a poor fit. The default should be materially closer to truth
+  # than the old 0.5, averaged over seeds to remove Monte Carlo noise.
+  rho <- 0.8
+  errs <- sapply(1:3, function(s) {
+    cs <- correlated_case(rho, 600 + s)
+    c(
+      default = LML(theta = cs$theta, LL = cs$LL, LP = cs$LP,
+                    method = "NSIS")$LML - cs$logZ,
+      old = LML(theta = cs$theta, LL = cs$LL, LP = cs$LP,
+                method = "NSIS", cov.prob = 0.5)$LML - cs$logZ
+    )
+  })
+  err_default <- mean(errs["default", ])
+  err_old <- mean(errs["old", ])
+  # Old behaviour is biased low by roughly 0.3 nats; the default should cut
+  # that by at least half.
+  expect_lt(err_old, -0.2)
+  expect_gt(err_default, err_old)
+  expect_lt(abs(err_default), abs(err_old) / 2)
+})
+
+test_that("the default does not degrade an isotropic target", {
+  cs <- correlated_case(0, 13)
+  err <- LML(theta = cs$theta, LL = cs$LL, LP = cs$LP,
+             method = "NSIS")$LML - cs$logZ
+  expect_lt(abs(err), 0.05)
+})
+
+test_that("cov.prob is monotone: larger coverage reduces correlated bias", {
+  cs <- correlated_case(0.8, 14)
+  e <- sapply(c(0.5, 0.9), function(cp)
+    LML(theta = cs$theta, LL = cs$LL, LP = cs$LP, method = "NSIS",
+        cov.prob = cp)$LML - cs$logZ)
+  expect_gt(e[2], e[1])
+})

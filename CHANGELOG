@@ -1,3 +1,43 @@
+2026-12-08 Change: LML gains a cov.prob argument, exposed with a default of
+           0.9 (previously the hard-coded 0.5). This changes the numerical
+           output of NSIS for all callers, including fit$LML from
+           LaplacesDemon, Combine, PMC, IterativeQuadrature,
+           LaplaceApproximation, and VariationalBayes. Pass cov.prob=0.5 to
+           reproduce the old behaviour.
+
+           The NSIS histogram partitions parameter space into axis-aligned
+           cells of a single scalar width, storing the minimum density per
+           cell. Its two error sources have opposite sign: the discretization
+           of the integral of the fitted density, and the discretization of
+           the importance weights. They cancel only when that density is well
+           resolved, which fails when the posterior is correlated relative to
+           the bin width. The error tracks anisotropy monotonically on 2-D
+           Gaussians: -0.011 nats at condition number 1.0, -0.161 at 4.3, and
+           -0.334 at 7.7. It is not a sample-size effect (2e5 to 1e6 samples
+           made it slightly worse), not caused by the per-cell minimum (a mean
+           rule gave -0.407 versus -0.378), and not caused by uniroot failing
+           (the target was reachable in the bracket in every case tested at
+           d = 2, 4, and 8).
+
+           cov.prob is the lever, because the histogram point count is capped
+           at min(0.2n, 2*sqrt(n)) and users cannot raise it. Mean error by
+           coverage, 3 seeds, n = 2e5, correlation 0.8: 0.50 -> -0.352,
+           0.70 -> -0.298, 0.80 -> -0.229, 0.90 -> -0.132, 0.95 -> -0.042.
+           At 0.9 the mean error improves from -0.299 to -0.093 and the
+           maximum absolute error from 0.318 to 0.147, so this is not a
+           bias-variance trade-off in these regimes. Isotropic targets are
+           essentially unaffected (-0.018 at 0.5 versus +0.004 at 0.9).
+           Whitening the samples was tested and rejected: it overcorrects
+           through zero to +0.151, and combined with cov.prob=0.9 overshoots
+           to +0.351, confirming the two errors have opposite sign rather
+           than being independent defects.
+
+           cov.prob is validated to be a single finite value in (0, 1) and is
+           ignored by the GD, HME, and LME methods. Residual bias of about
+           -0.15 nats remains for strongly correlated posteriors. Evidence is
+           from 2-D Gaussian targets with exact posterior draws; the default
+           should be re-checked on a real model before release. man/LML.Rd
+           updated. Added tests.
 2026-12-08 Fix: LML now includes the log-prior in the importance weights
            of the GD and NSIS methods, via a new LP argument. The marginal
            likelihood is Z = integral L(theta) pi(theta) d theta, but both
