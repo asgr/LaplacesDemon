@@ -5,11 +5,18 @@
 # regarding an object of class demonoid.                                  #
 ###########################################################################
 
-Consort <- function(object=NULL)
+Consort <- function(object=NULL, chains=NULL)
      {
      if(is.null(object)) stop("The object argument is empty.")
      if(!identical(class(object), "demonoid"))
           stop("Consort requires an object of class demonoid.")
+     if(!is.null(chains)) {
+          if(!is.list(chains) || !all(sapply(chains, class) == "demonoid"))
+               stop("chains must be a list of objects of class demonoid.")
+          if(length(chains) > 0 && !any(sapply(chains, identical, object))) {
+               chains <- c(list(object), chains)
+               cat("\nNote: object was prepended to chains for the",
+                    "split-Rhat diagnostic.\n")}}
      oname <- deparse(substitute(object))
      dname <- as.vector(strsplit(as.character(object$Call), "=")[3][[1]])
      cat("\n#############################################################\n")
@@ -146,6 +153,42 @@ Consort <- function(object=NULL)
      else Rec.Status <- trunc(sqrt(Rec.Iterations))
      if(Rec.Status > Rec.Iterations) Rec.Status <- Rec.Iterations
      Rec.Thinning <- object$Rec.Thinning
+     ### Split-Rhat (Vehtari et al., 2021)
+     Rhat <- NULL
+     Rhat.max <- NA
+     if(nrow(object$Posterior1) >= 4)
+          Rhat <- try(suppressWarnings(Gelman.Diagnostic(list(object),
+               split=TRUE)), silent=TRUE)
+     if(!is.null(Rhat) && !inherits(Rhat, "try-error")) {
+          cat("\nSplit-Rhat (rank-normalized, folded; Vehtari et al., 2021)\n\n")
+          print(round(Rhat$PSRF, 3))
+          Rhat.max <- max(Rhat$PSRF[,"Rhat"], na.rm=TRUE)
+          if(Rhat.max > 1.01)
+               cat("\nWARNING: Split-Rhat exceeds 1.01 for at least one",
+                    "parameter.\n", sep="")}
+     else if(!is.null(Rhat))
+          cat("\nSplit-Rhat could not be computed (a parameter may be",
+               "constant).\n")
+     else cat("\nSplit-Rhat requires at least 4 thinned samples.\n")
+     ### Between-chain split-Rhat, when other chains are supplied
+     Rhat.chains.max <- NA
+     if(!is.null(chains) && length(chains) > 1) {
+          Rc <- try(suppressWarnings(Gelman.Diagnostic(chains, split=TRUE)),
+               silent=TRUE)
+          if(!inherits(Rc, "try-error")) {
+               cat("\nBetween-Chain Split-Rhat (", length(chains),
+                    " chains)\n\n", sep="")
+               print(round(Rc$PSRF, 3))
+               Rhat.chains.max <- max(Rc$PSRF[,"Rhat"], na.rm=TRUE)
+               if(Rhat.chains.max > 1.01)
+                    cat("\nWARNING: Between-chain split-Rhat exceeds 1.01.",
+                         "\n", sep="")}
+          else cat("\nBetween-chain split-Rhat could not be computed:",
+               conditionMessage(attr(Rc, "condition")), "\n")}
+     else if(is.null(chains) && is.finite(Rhat.max) && {Rhat.max > 1.01})
+          cat("Consider running additional chains from dispersed initial\n",
+               "values, then Consort(object, chains=list(fit1, fit2, ...))\n",
+               "for a between-chain check.\n", sep="")
      ### The Demonic Suggestion of Laplace's Demon
      cat("\nDemonic Suggestion\n\n")
 
@@ -200,7 +243,8 @@ Consort <- function(object=NULL)
      else Adaptive <- object$Iterations + 1
      if({Adaptive > object$Iterations} &
           {Acc.Rate.Level == 2} & {MCSE.tot >= LIV} &
-          {ESS.min >= ESS.crit} & {Stationarity == TRUE}) {
+          {ESS.min >= ESS.crit} & {Stationarity == TRUE} &
+          {!isTRUE(Rhat.max > 1.01)} & {!isTRUE(Rhat.chains.max > 1.01)}) {
           Appeased <- TRUE
           cat("Laplace's Demon has been appeased, and suggests\n")
           cat("the marginal posterior samples should be plotted\n")
@@ -263,7 +307,9 @@ Consort <- function(object=NULL)
           else Fast <- FALSE
 
           if({Acc.Rate.Level == 2} & {MCSE.tot >= LIV} &
-          {ESS.min >= ESS.crit} & {Stationarity == TRUE}) Ready <- TRUE
+          {ESS.min >= ESS.crit} & {Stationarity == TRUE} &
+          {!isTRUE(Rhat.max > 1.01)} & {!isTRUE(Rhat.chains.max > 1.01)})
+               Ready <- TRUE
           else Ready <- FALSE
 
           Alg <- switch(object$Algorithm,

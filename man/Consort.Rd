@@ -5,11 +5,19 @@
   This may be used to consort with Laplace's Demon regarding an object
   of class \code{demonoid}. Laplace's Demon will offer suggestions.
 }
-\usage{Consort(object)}
+\usage{Consort(object, chains=NULL)}
 \arguments{
   \item{object}{This required argument is an object of class
     \code{demonoid}. For more information, see the
     \code{\link{LaplacesDemon}} function.}
+  \item{chains}{This optional argument is a list of objects of class
+    \code{demonoid}, ideally including \code{object} itself (it is
+    prepended with a note if absent), such as chains run from dispersed
+    initial values or the components of a \code{demonoid.hpc} object.
+    When at least two chains are supplied, a between-chain
+    rank-normalized split-Rhat diagnostic (Vehtari et al., 2021) is
+    computed with \code{\link{Gelman.Diagnostic}(chains, split=TRUE)}
+    and included in the appeasement conditions.}
 }
 \details{
   First, \code{Consort} calls \code{print.demonoid}, which prints most
@@ -71,6 +79,18 @@
     \item Stationarity: Each target distribution is considered
     satisfactory if it is estimated to be stationary with the
     \code{\link{BMK.Diagnostic}} function.
+    \item Split-Rhat: The rank-normalized, folded split-Rhat of Vehtari
+    et al. (2021) is computed on \code{object} alone with
+    \code{\link{Gelman.Diagnostic}(list(object), split=TRUE)}, treating
+    each half of the chain as a separate chain. Unlike the original
+    Gelman-Rubin statistic, this detects within-chain trends. A maximum
+    split-Rhat above 1.01 prevents appeasement. With a single chain this
+    cannot detect chains stuck in different modes; supply additional
+    chains with the \code{chains} argument for a between-chain check,
+    which is also included in the appeasement conditions when available.
+    The diagnostic is skipped with a note when fewer than 4 thinned
+    samples exist or it cannot be computed (for example, a constant
+    parameter).
 }
   Bear in mind that the MCSE, ESS, and stationarity criteria are all
   univariate measures applied to each marginal posterior
@@ -100,6 +120,8 @@
   chain in the object must be specified as a component in a list. For
   example, with an object called \code{Fit} and a goal of consorting
   over the second chain, the code would be: \code{Consort(Fit[[2]])}.
+  To include the between-chain split-Rhat diagnostic over all chains:
+  \code{Consort(Fit[[2]], chains=Fit)}.
 
   The Demonic Suggestion is usually very helpful, but should not be
   followed blindly. Do not let it replace critical thinking. For
@@ -127,11 +149,17 @@
   the Convergence of Markov Chain Monte Carlo Methods: An Example from
   Evaluation of Diagnostic Tests in Absence of a Gold Standard".
   \emph{Preventive Veterinary Medicine}, 79, p. 244--256.
+
+  Vehtari, A., Gelman, A., Simpson, D., Carpenter, B., and Burkner,
+  P.-C. (2021). "Rank-Normalization, Folding, and Localization: An
+  Improved Rhat for Assessing Convergence of MCMC". \emph{Bayesian
+  Analysis}, 16(2), p. 667--718.
 }
 \author{Statisticat, LLC. \email{software@bayesian-inference.com}}
 \seealso{
   \code{\link{BMK.Diagnostic}},
   \code{\link{ESS}},
+  \code{\link{Gelman.Diagnostic}},
   \code{\link{Hangartner.Diagnostic}},
   \code{\link{LaplacesDemon}},
   \code{\link{LaplacesDemon.hpc}},

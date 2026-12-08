@@ -22,9 +22,11 @@
 \usage{Gelman.Diagnostic(x, confidence=0.95, transform=FALSE, split=FALSE)}
 \arguments{
   \item{x}{This required argument accepts an object of class
-    \code{demonoid.hpc}, or a list of multiple objects of class
+    \code{demonoid.hpc}, or a list of objects of class
     \code{demonoid}, where the number of components in the list 
-    is the number of chains.}
+    is the number of chains. At least two chains are required, except
+    when \code{split=TRUE}, which also accepts a single-chain list such
+    as \code{list(fit)}: the halves of each chain become the chains.}
   \item{confidence}{This is the coverage probability of the confidence
     interval for the potential scale reduction factor (PSRF).}
   \item{transform}{Logical. If \code{TRUE}, then marginal posterior

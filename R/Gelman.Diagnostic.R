@@ -11,7 +11,11 @@ Gelman.Diagnostic <- function(x, confidence=0.95, transform=FALSE,
      split=FALSE)
      {
      Nchain <- length(x)
-     if(Nchain < 2) stop("More than one chain is required.")
+     ### A single chain is allowed only for split=TRUE, where the halves
+     ### of each chain become the chains
+     if(Nchain < 2 && !isTRUE(split))
+          stop("More than one chain is required (or use split=TRUE).")
+     if(Nchain < 1) stop("At least one chain is required.")
      if(!all(sapply(x, class) == "demonoid"))
         stop("At least one item in list x is not of class demonoid.")
      Burn <- Ntot <- Niter <- Nvar <- rep(0, Nchain)
@@ -19,8 +23,10 @@ Gelman.Diagnostic <- function(x, confidence=0.95, transform=FALSE,
           Burn[i] <- x[[i]]$Rec.BurnIn.Thinned
           Ntot[i] <- nrow(x[[i]]$Posterior1)
           if(Burn[i] >= Ntot[i]) Niter[i] <- Ntot[i]
-          ### Rows Burn:Ntot are retained below, i.e. Ntot - Burn + 1
-          if(Burn[i] < Ntot[i]) Niter[i] <- Ntot[i] - Burn[i] + 1
+          ### Rows Burn:Ntot are retained below, i.e. Ntot - Burn + 1,
+          ### but Burn=0 means no burn-in: all Ntot rows are retained
+          if(Burn[i] < Ntot[i])
+               Niter[i] <- Ntot[i] - max(Burn[i], 1) + 1
           Nvar[i] <- x[[i]]$Parameters}
      if(length(unique(Ntot)) != 1)
           stop("Total number of iterations differs with demonoid objects.")

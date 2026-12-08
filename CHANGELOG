@@ -1,3 +1,26 @@
+2026-12-08 New feature: Consort now reports the rank-normalized,
+           folded split-Rhat (Vehtari et al., 2021) via
+           Gelman.Diagnostic(list(object), split=TRUE). Unlike the
+           BMK-based stationarity check, split-Rhat detects within-chain
+           trends and scale differences. A maximum split-Rhat above
+           1.01 prevents appeasement (and the Ready flag used to pick
+           the suggested algorithm); the diagnostic is skipped with a
+           note when fewer than 4 thinned samples exist or it cannot be
+           computed (e.g., a constant parameter). A new optional chains
+           argument accepts a list of demonoid objects (e.g., a
+           demonoid.hpc object or independent runs from dispersed
+           initial values) for a between-chain split-Rhat, which also
+           gates appeasement; object is prepended with a note if absent
+           from chains. man/Consort.Rd updated (usage, arguments,
+           appeasement conditions, hpc example, reference). Added tests.
+2026-12-08 Gelman.Diagnostic: split=TRUE now accepts a single-chain list
+           (e.g., list(fit)), since the halves of each chain become the
+           chains; the original statistic still requires >= 2 chains.
+           Also fixed a latent off-by-one when Rec.BurnIn.Thinned=0:
+           Niter counted Ntot+1 retained rows although no burn-in row is
+           removed (rows Burn:Ntot with Burn=0 is Ntot rows), which made
+           the split path index out of bounds and slightly biased the
+           original statistic. Burn=0 now retains exactly Ntot rows.
 2026-12-07 New feature: added the Barker proposal sampler
            (Algorithm="Barker", Livingstone and Zanella, 2022, JRSS-B).
            Each coordinate's sign is drawn with probability
