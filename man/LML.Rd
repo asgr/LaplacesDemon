@@ -122,6 +122,38 @@ Covar=NULL, method="NSIS", cov.prob=0.9)
   the regimes tested: at a posterior correlation of 0.8, both the mean
   error and the maximum error fell as coverage rose from 0.5 to 0.9.
 
+  \subsection{Relation to nested sampling}{
+  \code{LML} estimates the evidence from posterior samples that an MCMC
+  sampler has already produced, so it costs one pass over samples that
+  were needed anyway. Nested sampling instead generates its own samples
+  and returns a calibrated uncertainty on the log evidence as part of the
+  algorithm. Its cost is approximately \code{nlive} times the information
+  gain H in nats, multiplied by the likelihood evaluations each iteration
+  needs. On a seven-parameter ProSpect SED fit with 20 photometric bands,
+  one likelihood evaluation took about 9 ms and H was about 42 nats, so
+  even at \code{nlive = 500} the run needs of order 2e4 iterations, and
+  roughly 1e5 likelihood evaluations at 5 evaluations per iteration. That
+  floor is a property of the algorithm, not of any particular
+  implementation, and for expensive models it will usually exceed the cost
+  of a \code{\link{LaplacesDemon}} run. The conclusion reached here is
+  that nested sampling is not warranted as an addition to this package for
+  such models: \code{LML} supplies the evidence, and nested sampling adds
+  no posterior information that the existing samplers do not. Libraries
+  implementing nested sampling are available for the cases where a
+  built-in stopping criterion on the evidence is essential; note that
+  \code{ernest} is GPL-3 while this package is MIT, so it can only be
+  suggested, never a dependency.
+  }
+
+  \subsection{Accuracy in practice}{
+  Because \code{LML} is called with the samples at hand, its accuracy
+  depends on those samples covering the posterior well. It also does not
+  return an uncertainty: the \code{NSIS} method computes an interval
+  internally but reports only the point estimate, so treat differences of
+  a few tenths of a nat as unresolved unless the same estimate is stable
+  across seeds and samplers.
+  }
+
   The \code{HME} method, where HME stands for harmonic mean estimator,
   of Newton-Raftery (1994) is the easiest, and therefore fastest,
   estimation of the logarithm of the marginal likelihood. However, it is

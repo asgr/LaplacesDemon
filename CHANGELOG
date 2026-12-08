@@ -1,3 +1,19 @@
+2026-12-08 Documented: LML.Rd now records why nested sampling is not
+           included in the package, and how accurate the evidence estimate
+           is in practice. Nested sampling costs approximately nlive times
+           the information gain H in nats, times the likelihood evaluations
+           per iteration. On a seven-parameter ProSpect SED fit with 20
+           bands, one evaluation took about 9 ms and H was about 42 nats, so
+           nlive=500 implies of order 2e4 iterations and 1e5 evaluations,
+           roughly 15-20 minutes on one core. That floor is a property of
+           the algorithm rather than of any implementation, and LML supplies
+           the evidence from samples that were required anyway. Also noted
+           that LML does not return an uncertainty, because NSIS computes an
+           interval internally and discards it, so differences of a few
+           tenths of a nat should be treated as unresolved. Added AGENTS.md
+           with the sampler audit status, repository conventions, the
+           LML/evidence rules, and verification recipes, so the same checks
+           are not repeated. AGENTS.md is excluded via .Rbuildignore.
 2026-12-08 Change: LML gains a cov.prob argument, exposed with a default of
            0.9 (previously the hard-coded 0.5). This changes the numerical
            output of NSIS for all callers, including fit$LML from

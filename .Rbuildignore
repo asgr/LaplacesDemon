@@ -9,3 +9,4 @@ development.R
 README.md
 .travis.yml
 
+^AGENTS\.md$
